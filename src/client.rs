@@ -1,0 +1,296 @@
+use crate::{
+    engine::Engine,
+    model::{IngestEvent, Receipt, Revert},
+    search::{Memory, Recall},
+};
+use anyhow::{Context, Result, bail};
+use reqwest::{Method, Response, Url};
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+use std::{path::PathBuf, time::Duration};
+
+#[derive(Clone, clap::Args)]
+pub struct Access {
+    #[arg(long, default_value_os_t = default_db())]
+    pub db: PathBuf,
+    #[arg(long, env = "CANON_URL")]
+    pub url: Option<String>,
+    #[arg(long, default_value = "default", env = "CANON_OWNER")]
+    pub owner: String,
+    #[arg(
+        long,
+        env = "CANON_TOKEN",
+        conflicts_with = "token_file",
+        hide_env_values = true
+    )]
+    pub token: Option<String>,
+    #[arg(long, env = "CANON_TOKEN_FILE")]
+    pub token_file: Option<PathBuf>,
+}
+
+pub fn home() -> PathBuf {
+    dirs::home_dir().unwrap_or_else(|| PathBuf::from("."))
+}
+
+pub fn default_db() -> PathBuf {
+    home().join(".canon/canon.db")
+}
+
+pub fn default_token_file() -> PathBuf {
+    home().join(".canon/token")
+}
+
+impl Access {
+    pub fn client(&self) -> Result<Client> {
+        match &self.url {
+            Some(url) => {
+                let token = self.token.clone().or(self
+                    .token_file
+                    .as_ref()
+                    .map(std::fs::read_to_string)
+                    .transpose()?);
+                Ok(Client::Remote(Remote::new(url, token)?))
+            }
+            None => Ok(Client::Local(Engine::open(&self.db, Default::default())?)),
+        }
+    }
+
+    pub async fn recall(&self, request: &Recall) -> Result<Memory> {
+        if self.url.is_some() {
+            self.client()?.recall(&self.owner, request).await
+        } else {
+            Engine::recall_local(&self.db, &self.owner, request)
+        }
+    }
+}
+
+#[derive(Clone)]
+pub enum Client {
+    Local(Engine),
+    Remote(Remote),
+}
+
+#[derive(Clone)]
+pub struct Remote {
+    http: reqwest::Client,
+    base: Url,
+    token: Option<String>,
+}
+
+impl Remote {
+    pub fn new(url: &str, token: Option<String>) -> Result<Self> {
+        let mut base = Url::parse(url.trim_end_matches('/')).context("Invalid Canon URL")?;
+        if !matches!(base.scheme(), "http" | "https")
+            || base.host_str().is_none()
+            || base.query().is_some()
+            || base.fragment().is_some()
+            || !base.username().is_empty()
+            || base.password().is_some()
+        {
+            bail!("Canon URL must be an HTTP(S) base URL without credentials or query parameters");
+        }
+        if let Some(path) = base.path().strip_suffix("/mcp") {
+            let path = path.to_owned();
+            base.set_path(&path);
+        }
+        let mut http = reqwest::Client::builder()
+            .timeout(Duration::from_secs(15))
+            .redirect(reqwest::redirect::Policy::none());
+        let loopback = base
+            .host_str()
+            .is_some_and(|host| matches!(host, "localhost" | "127.0.0.1" | "[::1]"));
+        let token = token
+            .or_else(|| {
+                (loopback && base.port() == Some(19510))
+                    .then(|| std::fs::read_to_string(default_token_file()).ok())
+                    .flatten()
+            })
+            .map(|value| value.trim().to_string());
+        if loopback {
+            http = http.no_proxy();
+        }
+        Ok(Self {
+            http: http.build()?,
+            base,
+            token,
+        })
+    }
+
+    async fn response(
+        &self,
+        method: Method,
+        path: &str,
+        owner: &str,
+        query: &[(&str, String)],
+        body: Option<Value>,
+    ) -> Result<Response> {
+        let mut url = self.base.clone();
+        url.set_path(&format!(
+            "{}{}",
+            self.base.path().trim_end_matches('/'),
+            path
+        ));
+        let mut request = self
+            .http
+            .request(method, url)
+            .query(&[("owner", owner)])
+            .query(query);
+        if let Some(token) = &self.token {
+            request = request.bearer_auth(token);
+        }
+        if let Some(body) = body {
+            request = request.json(&body);
+        }
+        let response = request
+            .send()
+            .await
+            .context("Canon server is unavailable")?;
+        if !response.status().is_success() {
+            let status = response.status();
+            let body = response.json::<Value>().await.unwrap_or_default();
+            let detail = body
+                .get("error")
+                .and_then(Value::as_str)
+                .unwrap_or("request failed");
+            bail!("Canon returned {status}: {detail}");
+        }
+        Ok(response)
+    }
+
+    async fn json<T: DeserializeOwned>(
+        &self,
+        method: Method,
+        path: &str,
+        owner: &str,
+        query: &[(&str, String)],
+        body: Option<Value>,
+    ) -> Result<T> {
+        self.response(method, path, owner, query, body)
+            .await?
+            .json()
+            .await
+            .context("Invalid response from Canon")
+    }
+}
+
+impl Client {
+    pub async fn recall(&self, owner: &str, query: &Recall) -> Result<Memory> {
+        match self {
+            Self::Local(engine) => Ok(engine.recall(owner, query)?),
+            Self::Remote(remote) => {
+                let mut params = vec![
+                    ("scopes", query.scopes.join(",")),
+                    ("query", query.query.clone()),
+                    ("max_chars", query.max_chars.to_string()),
+                ];
+                if let Some(project) = &query.project {
+                    params.push(("project", project.clone()));
+                }
+                remote
+                    .json(Method::GET, "/v1/memory", owner, &params, None)
+                    .await
+            }
+        }
+    }
+
+    pub async fn ingest(&self, owner: &str, event: IngestEvent) -> Result<Receipt> {
+        match self {
+            Self::Local(engine) => Ok(engine.ingest(owner, event).await?),
+            Self::Remote(remote) => {
+                remote
+                    .json(
+                        Method::POST,
+                        "/v1/events",
+                        owner,
+                        &[],
+                        Some(serde_json::to_value(event)?),
+                    )
+                    .await
+            }
+        }
+    }
+
+    pub async fn revert(&self, owner: &str, request: Revert) -> Result<Receipt> {
+        match self {
+            Self::Local(engine) => Ok(engine.revert(owner, request).await?),
+            Self::Remote(remote) => {
+                remote
+                    .json(
+                        Method::POST,
+                        "/v1/revert",
+                        owner,
+                        &[],
+                        Some(serde_json::to_value(request)?),
+                    )
+                    .await
+            }
+        }
+    }
+
+    pub async fn history(&self, owner: &str, limit: usize) -> Result<Value> {
+        match self {
+            Self::Local(engine) => Ok(json!({"commits":engine.history(owner,None,limit).await?})),
+            Self::Remote(remote) => {
+                remote
+                    .json(
+                        Method::GET,
+                        "/v1/merges",
+                        owner,
+                        &[("limit", limit.to_string())],
+                        None,
+                    )
+                    .await
+            }
+        }
+    }
+
+    pub async fn export(&self, owner: &str, markdown: bool) -> Result<String> {
+        match self {
+            Self::Local(engine) => {
+                let export = engine.export(owner).await?;
+                if markdown {
+                    Ok(export.markdown())
+                } else {
+                    Ok(serde_json::to_string_pretty(&export)?)
+                }
+            }
+            Self::Remote(remote) => {
+                let format = if markdown { "markdown" } else { "json" };
+                Ok(remote
+                    .response(
+                        Method::GET,
+                        "/v1/export",
+                        owner,
+                        &[("format", format.into())],
+                        None,
+                    )
+                    .await?
+                    .text()
+                    .await?)
+            }
+        }
+    }
+
+    pub async fn status(&self, owner: &str) -> Result<Value> {
+        match self {
+            Self::Local(engine) => {
+                let snapshot = engine.snapshot(owner)?;
+                let now = chrono::Utc::now();
+                Ok(
+                    json!({"revision":snapshot.revision,"active_rule_count":snapshot.rules.iter().filter(|r|r.is_active(now)).count(),
+                    "connected_agents":snapshot.agents,"recent_conflicts":snapshot.recent_conflicts}),
+                )
+            }
+            Self::Remote(remote) => {
+                let reply: Value = remote.json(Method::POST,"/mcp",owner,&[],Some(json!({
+                    "jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"canon_status","arguments":{}}
+                }))).await?;
+                let payload = reply
+                    .pointer("/result/content/0/text")
+                    .and_then(Value::as_str)
+                    .context("Missing Canon status payload")?;
+                Ok(serde_json::from_str(payload)?)
+            }
+        }
+    }
+}

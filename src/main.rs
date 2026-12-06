@@ -1,0 +1,394 @@
+use anyhow::{Context, Result, bail};
+use canon::{
+    bench,
+    client::{self, Access},
+    engine::{Durability, Engine},
+    hook, install, mcp, migrate,
+    model::{IngestEvent, Kind, Revert, validate_label},
+    search::{DEFAULT_MAX_CHARS, Recall},
+    server,
+};
+use chrono::{DateTime, Utc};
+use clap::{Parser, Subcommand, ValueEnum};
+use std::{
+    io::{self, Write},
+    net::IpAddr,
+    path::{Path, PathBuf},
+};
+use uuid::Uuid;
+
+#[derive(Parser)]
+#[command(version, about = "Canon · Personal memory for your agents")]
+struct Cli {
+    #[command(subcommand)]
+    command: Command,
+}
+
+#[derive(Subcommand)]
+enum Command {
+    /// Run the dashboard, HTTP API, and Streamable HTTP MCP.
+    Serve(Serve),
+    /// Run newline-delimited Stdio MCP.
+    Mcp(Access),
+    /// Recall relevant memory for an agent lifecycle hook.
+    Hook {
+        #[command(flatten)]
+        access: Access,
+        #[arg(long, value_enum)]
+        format: hook::Format,
+    },
+    /// Install Canon integration files into agent configuration directories.
+    Install {
+        #[arg(long,default_value_os_t = client::home())]
+        home: PathBuf,
+        #[arg(long, default_value = "http://127.0.0.1:19510")]
+        url: String,
+        #[arg(long, default_value = "default")]
+        owner: String,
+        #[arg(long, default_value = "all")]
+        targets: String,
+        #[arg(long)]
+        remote_mcp: bool,
+        #[arg(long, requires = "remote_mcp")]
+        remote_auth: bool,
+        #[arg(long)]
+        token_file: Option<PathBuf>,
+    },
+    /// Import an existing RecallOS directory without modifying it.
+    MigrateRecallos {
+        #[arg(long,default_value_os_t = client::home().join(".personalmemoryos"))]
+        from: PathBuf,
+        #[arg(long,default_value_os_t = client::default_db())]
+        db: PathBuf,
+        #[arg(long, default_value = "default")]
+        owner: String,
+    },
+    /// Exercise concurrent reads and group commits against a temporary WAL database.
+    Bench(bench::Options),
+    /// Retrieve scoped canonical memories.
+    Recall {
+        #[command(flatten)]
+        access: Access,
+        #[arg(long, value_delimiter = ',')]
+        scopes: Vec<String>,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
+        query: Option<String>,
+        #[arg(value_name = "QUERY", conflicts_with = "query")]
+        positional_query: Option<String>,
+        #[arg(long,default_value_t = DEFAULT_MAX_CHARS)]
+        max_chars: usize,
+        #[arg(long)]
+        json: bool,
+    },
+    /// Record a new rule, observation, or soft deletion.
+    Ingest {
+        #[command(flatten)]
+        access: Access,
+        #[arg(long, default_value = "global")]
+        scope: String,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long)]
+        rule_id: Option<String>,
+        #[arg(long)]
+        text: Option<String>,
+        #[arg(value_name = "TEXT", conflicts_with = "text")]
+        positional_text: Option<String>,
+        #[arg(long, default_value = "cli")]
+        agent_id: String,
+        #[arg(long)]
+        idempotency_key: Option<String>,
+        #[arg(long, default_value = "")]
+        evidence: String,
+        #[arg(long)]
+        condition: Option<String>,
+        #[arg(long)]
+        expires_at: Option<DateTime<Utc>>,
+        #[arg(long, default_value_t = 0)]
+        priority: i32,
+        #[arg(long, value_enum, default_value = "upsert")]
+        kind: Kind,
+        #[arg(long)]
+        delete: bool,
+    },
+    /// Undo a commit or a single event through a compensating commit.
+    Revert {
+        #[command(flatten)]
+        access: Access,
+        #[arg(long)]
+        commit_id: Option<String>,
+        #[arg(value_name = "COMMIT_ID", conflicts_with = "commit_id")]
+        positional_commit_id: Option<String>,
+        #[arg(long)]
+        event_id: Option<String>,
+        #[arg(long)]
+        idempotency_key: Option<String>,
+        #[arg(long)]
+        reason: Option<String>,
+    },
+    /// Show recent merge commits with their events.
+    History {
+        #[command(flatten)]
+        access: Access,
+        #[arg(long, default_value_t = 30)]
+        limit: usize,
+    },
+    /// Export canonical memory and its complete merge history.
+    Export {
+        #[command(flatten)]
+        access: Access,
+        #[arg(long, value_enum, default_value = "markdown")]
+        format: ExportFormat,
+        #[arg(short, long)]
+        output: Option<PathBuf>,
+    },
+}
+
+#[derive(clap::Args)]
+struct Serve {
+    #[arg(long, default_value = "127.0.0.1")]
+    host: IpAddr,
+    #[arg(long, default_value_t = 19510)]
+    port: u16,
+    #[arg(long,default_value_os_t = client::default_db())]
+    db: PathBuf,
+    #[arg(long,env = "CANON_TOKEN",conflicts_with_all = ["token_file","no_auth"],hide_env_values = true)]
+    token: Option<String>,
+    #[arg(long, env = "CANON_TOKEN_FILE", conflicts_with = "no_auth")]
+    token_file: Option<PathBuf>,
+    #[arg(long)]
+    no_auth: bool,
+    #[arg(long, default_value = "default")]
+    default_owner: String,
+    #[arg(long, value_enum, default_value = "normal")]
+    durability: Durability,
+}
+
+#[derive(Clone, Copy, ValueEnum)]
+enum ExportFormat {
+    #[value(alias = "md")]
+    Markdown,
+    Json,
+}
+
+fn print_json(data: impl serde::Serialize) -> Result<()> {
+    println!("{}", serde_json::to_string_pretty(&data)?);
+    Ok(())
+}
+
+fn token_file(path: &Path) -> Result<String> {
+    let mut token = read_token(path);
+    if token
+        .as_ref()
+        .err()
+        .and_then(|e| e.downcast_ref::<io::Error>())
+        .is_some_and(|error| error.kind() == io::ErrorKind::NotFound)
+    {
+        if let Some(parent) = path
+            .parent()
+            .filter(|parent| !parent.as_os_str().is_empty())
+        {
+            std::fs::create_dir_all(parent)?;
+        }
+        let parent = path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .unwrap_or(Path::new("."));
+        let mut file = tempfile::NamedTempFile::new_in(parent)?;
+        writeln!(
+            file,
+            "{}{}",
+            Uuid::new_v4().simple(),
+            Uuid::new_v4().simple()
+        )?;
+        file.as_file().sync_all()?;
+        match file.persist_noclobber(path) {
+            Ok(_) => (),
+            Err(error) if error.error.kind() == io::ErrorKind::AlreadyExists => (),
+            Err(error) => return Err(error.into()),
+        }
+        token = read_token(path);
+    }
+    token
+}
+
+fn read_token(path: &Path) -> Result<String> {
+    Ok(std::fs::read_to_string(path)?.trim().into())
+}
+
+async fn serve(options: Serve) -> Result<()> {
+    validate_label("default_owner", &options.default_owner, 200)?;
+    let token = if options.no_auth {
+        None
+    } else if let Some(token) = options.token {
+        Some(token)
+    } else if let Some(path) = options.token_file {
+        Some(read_token(&path).with_context(|| format!("Read token file {}", path.display()))?)
+    } else {
+        let path = if options.db == client::default_db() {
+            client::default_token_file()
+        } else {
+            let mut path = options.db.as_os_str().to_owned();
+            path.push(".token");
+            PathBuf::from(path)
+        };
+        let token =
+            token_file(&path).with_context(|| format!("Prepare token file {}", path.display()))?;
+        eprintln!("Canon bearer token file: {}", path.display());
+        Some(token)
+    };
+    if token.as_ref().is_some_and(|value| {
+        value.trim().is_empty() || reqwest::header::HeaderValue::from_str(value).is_err()
+    }) {
+        bail!("Provide a nonempty bearer token without invalid HTTP header characters");
+    }
+    let engine = Engine::open(&options.db, options.durability)?;
+    let listener = tokio::net::TcpListener::bind((options.host, options.port)).await?;
+    eprintln!("Canon listening at http://{}", listener.local_addr()?);
+    axum::serve(
+        listener,
+        server::router(engine, options.default_owner, token),
+    )
+    .with_graceful_shutdown(shutdown())
+    .await?;
+    Ok(())
+}
+
+async fn shutdown() {
+    #[cfg(unix)]
+    {
+        use tokio::signal::unix::{SignalKind, signal};
+        if let Ok(mut terminate) = signal(SignalKind::terminate()) {
+            tokio::select! { _ = tokio::signal::ctrl_c() => {}, _ = terminate.recv() => {} }
+            return;
+        }
+    }
+    let _ = tokio::signal::ctrl_c().await;
+}
+
+#[tokio::main(flavor = "multi_thread")]
+async fn main() -> Result<()> {
+    match Cli::parse().command {
+        Command::Serve(options) => serve(options).await?,
+        Command::Mcp(access) => mcp::stdio(access.client()?, access.owner).await?,
+        Command::Hook { access, format } => hook::run(format, &access).await,
+        Command::Install {
+            home,
+            url,
+            owner,
+            targets,
+            remote_mcp,
+            remote_auth,
+            token_file,
+        } => print_json(install::run(&install::Options {
+            home,
+            url,
+            owner,
+            targets,
+            remote_mcp,
+            remote_auth,
+            token_file,
+            binary: std::env::current_exe()?,
+        })?)?,
+        Command::MigrateRecallos { from, db, owner } => {
+            let engine = Engine::open(db, Durability::Normal)?;
+            print_json(migrate::run(&engine, &from, &owner).await?)?;
+        }
+        Command::Bench(options) => bench::run(options).await?.print(),
+        Command::Recall {
+            access,
+            scopes,
+            project,
+            query,
+            positional_query,
+            max_chars,
+            json,
+        } => {
+            let memory = access
+                .recall(&Recall {
+                    scopes,
+                    project,
+                    query: query.or(positional_query).unwrap_or_default(),
+                    max_chars,
+                })
+                .await?;
+            if json {
+                print_json(memory)?;
+            } else {
+                print!("{}", memory.context);
+            }
+        }
+        Command::Ingest {
+            access,
+            scope,
+            project,
+            rule_id,
+            text,
+            positional_text,
+            agent_id,
+            idempotency_key,
+            evidence,
+            condition,
+            expires_at,
+            priority,
+            kind,
+            delete,
+        } => {
+            let event = IngestEvent {
+                idempotency_key: idempotency_key.unwrap_or_else(|| Uuid::new_v4().to_string()),
+                agent_id,
+                scope,
+                project,
+                rule_id,
+                kind: if delete { Kind::Delete } else { kind },
+                text: text.or(positional_text).unwrap_or_default(),
+                evidence,
+                condition,
+                expires_at,
+                priority,
+                ..Default::default()
+            };
+            event.validate()?;
+            print_json(access.client()?.ingest(&access.owner, event).await?)?;
+        }
+        Command::Revert {
+            access,
+            commit_id,
+            positional_commit_id,
+            event_id,
+            idempotency_key,
+            reason,
+        } => {
+            let request = Revert {
+                commit_id: commit_id.or(positional_commit_id),
+                event_id,
+                idempotency_key,
+                reason,
+                request_id: None,
+            };
+            request.validate()?;
+            print_json(access.client()?.revert(&access.owner, request).await?)?;
+        }
+        Command::History { access, limit } => {
+            print_json(access.client()?.history(&access.owner, limit).await?)?
+        }
+        Command::Export {
+            access,
+            format,
+            output,
+        } => {
+            let document = access
+                .client()?
+                .export(&access.owner, matches!(format, ExportFormat::Markdown))
+                .await?;
+            if let Some(path) = output {
+                std::fs::write(path, document)?;
+            } else {
+                println!("{document}");
+            }
+        }
+    }
+    Ok(())
+}
