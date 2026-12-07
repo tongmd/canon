@@ -96,6 +96,7 @@ canon install --url http://127.0.0.1:19504 --owner default --token-file ~/.canon
 | **Antigravity** | `~/.gemini/config/plugins/canon/` 完整原生插件（`plugin.json`、`mcp_config.json`、`PreInvocation` + `SessionStart` 钩子、规则、技能与 SVG 图标） |
 | **Claude Code** | `~/.claude.json` Stdio MCP、`~/.claude/settings.json` `UserPromptSubmit` 钩子与技能 |
 | **Codex** | `~/.codex/config.toml` MCP、`~/.codex/hooks.json` 提示词钩子与技能 |
+| **DeepSeek Harness (`dsh`)** | 原生 Cordis `canon-context` 系统提示词上下文插件 + `@deepseek-ai/dsh-mcp-client` Stdio MCP，自动写入各 profile 的 `cordis.patch.yml`（同时生成独立 `--patch` 覆层文件） |
 | **OpenCode** | 本地 MCP 与 `~/.config/opencode/plugins/canon.js` 提示词插件 |
 | **Qwen** | 自动注入已有 `~/.qwen/settings.json` |
 | **Cursor** | 面板内一键复制 Streamable HTTP MCP 配置 |

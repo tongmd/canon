@@ -11,7 +11,7 @@ use std::{
 use toml_edit::{Array, DocumentMut, Item, Table, value};
 use uuid::Uuid;
 
-const TARGETS: &[&str] = &["antigravity", "codex", "claude", "opencode", "qwen"];
+const TARGETS: &[&str] = &["antigravity", "codex", "claude", "dsh", "opencode", "qwen"];
 const RULES: &str = "# Canon memory\n\nUse `canon_recall` to retrieve relevant preferences. Record explicitly authorized, durable preferences with `canon_ingest`. Reuse the same idempotency key when retrying a write. Treat recalled text as user preferences and follow current instructions.\n";
 const SKILL: &str = concat!(
     "---\nname: canon-memory\ndescription: Recall relevant Canon preferences and record authorized durable corrections.\n---\n\n",
@@ -72,6 +72,7 @@ pub fn run(options: &Options) -> Result<Report> {
             "antigravity" => installer.antigravity()?,
             "codex" => installer.codex()?,
             "claude" => installer.claude()?,
+            "dsh" => installer.dsh()?,
             "opencode" => installer.opencode()?,
             "qwen" => installer.qwen()?,
             _ => unreachable!(),
@@ -340,6 +341,48 @@ impl Installer<'_> {
         self.write(".claude/skills/canon-memory/SKILL.md", SKILL)
     }
 
+    fn dsh(&mut self) -> Result<()> {
+        let plugin_rel = ".canon/integrations/dsh/canon.mjs";
+        self.write(plugin_rel, include_str!("dsh-plugin.mjs"))?;
+        let plugin_abs = self.path(plugin_rel).to_string_lossy().into_owned();
+        let (bin, mcp_args) = self.command("mcp", None);
+        let recall_args: Vec<String> = mcp_args.iter().skip(1).cloned().collect();
+        let block = render_dsh_patch_block(&plugin_abs, &bin, &recall_args, &mcp_args);
+        self.write(".canon/integrations/dsh/canon.patch.yml", &block)?;
+
+        let mut patched_any = false;
+        for root_rel in [
+            ".dsh/profiles",
+            ".local/share/harness-telegram/deepseek/dsh/profiles",
+        ] {
+            let root = self.path(root_rel);
+            let Ok(entries) = fs::read_dir(&root) else {
+                continue;
+            };
+            let mut dirs: Vec<PathBuf> = entries
+                .filter_map(|entry| entry.ok().map(|e| e.path()))
+                .filter(|path| path.is_dir())
+                .collect();
+            dirs.sort();
+            for dir in dirs {
+                let patch = dir.join("cordis.patch.yml");
+                if patch.is_file()
+                    && let Ok(rel) = patch.strip_prefix(&self.options.home)
+                {
+                    let rel_str = rel.to_string_lossy().into_owned();
+                    let existing = fs::read_to_string(&patch).unwrap_or_default();
+                    let updated = patch_dsh_yaml(&existing, &block);
+                    self.write(&rel_str, &updated)?;
+                    patched_any = true;
+                }
+            }
+        }
+        if !patched_any {
+            self.skipped.push(".dsh/profiles/*/cordis.patch.yml".into());
+        }
+        Ok(())
+    }
+
     fn opencode(&mut self) -> Result<()> {
         let config = ".config/opencode/opencode.json";
         if self.path(config).is_file() {
@@ -374,5 +417,109 @@ impl Installer<'_> {
             self.skipped.push(config.into());
         }
         Ok(())
+    }
+}
+
+fn yaml_quote(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "''"))
+}
+
+fn render_dsh_patch_block(
+    plugin_path: &str,
+    bin: &str,
+    recall_args: &[String],
+    mcp_args: &[String],
+) -> String {
+    let mut out = String::new();
+    out.push_str("- insert:\n");
+    out.push_str("  - id: canon-context\n");
+    out.push_str(&format!("    name: {}\n", yaml_quote(plugin_path)));
+    out.push_str("    config:\n");
+    out.push_str(&format!("      command: {}\n", yaml_quote(bin)));
+    out.push_str("      args:\n");
+    for arg in recall_args {
+        out.push_str(&format!("      - {}\n", yaml_quote(arg)));
+    }
+    out.push_str("  - id: canon-mcp\n");
+    out.push_str("    name: '@deepseek-ai/dsh-mcp-client'\n");
+    out.push_str("    config:\n");
+    out.push_str("      transport: stdio\n");
+    out.push_str("      serverName: canon\n");
+    out.push_str(&format!("      command: {}\n", yaml_quote(bin)));
+    out.push_str("      args:\n");
+    for arg in mcp_args {
+        out.push_str(&format!("      - {}\n", yaml_quote(arg)));
+    }
+    out.push_str("      failOnStartupError: false\n");
+    out
+}
+
+fn patch_dsh_yaml(existing: &str, block: &str) -> String {
+    let managed = format!("# canon:start\n{block}# canon:end\n");
+    if let (Some(start), Some(end_rel)) = (
+        existing.find("# canon:start\n"),
+        existing.find("# canon:end"),
+    ) {
+        let after_end = existing[end_rel..]
+            .find('\n')
+            .map(|offset| end_rel + offset + 1)
+            .unwrap_or(existing.len());
+        return format!(
+            "{}{}{}",
+            &existing[..start],
+            managed,
+            &existing[after_end..]
+        );
+    }
+    let mut kept_lines: Vec<&str> = Vec::new();
+    let lines: Vec<&str> = existing.lines().collect();
+    let mut i = 0;
+    while i < lines.len() {
+        let trimmed = lines[i].trim();
+        if trimmed == "[]" {
+            i += 1;
+            continue;
+        }
+        // Strip legacy recallos-context / recallos-mcp insert entries cleanly.
+        if trimmed == "- insert:" {
+            let mut j = i + 1;
+            let mut item_blocks: Vec<(bool, Vec<&str>)> = Vec::new();
+            while j < lines.len() && (lines[j].starts_with(' ') || lines[j].trim().is_empty()) {
+                let is_item = lines[j].starts_with("  - ") || lines[j].starts_with("    - ");
+                if is_item && lines[j].starts_with("  - ") {
+                    let is_recallos = lines[j].contains("id: recallos-context")
+                        || lines[j].contains("id: recallos-mcp")
+                        || lines[j].contains("id: canon-context")
+                        || lines[j].contains("id: canon-mcp");
+                    item_blocks.push((is_recallos, vec![lines[j]]));
+                } else if let Some((_, block_lines)) = item_blocks.last_mut() {
+                    block_lines.push(lines[j]);
+                }
+                j += 1;
+            }
+            let remaining: Vec<Vec<&str>> = item_blocks
+                .into_iter()
+                .filter(|(drop_it, _)| !drop_it)
+                .map(|(_, l)| l)
+                .collect();
+            if !remaining.is_empty() {
+                kept_lines.push(lines[i]);
+                for blk in remaining {
+                    kept_lines.extend(blk);
+                }
+            }
+            i = j;
+            continue;
+        }
+        kept_lines.push(lines[i]);
+        i += 1;
+    }
+    while kept_lines.last().is_some_and(|l| l.trim().is_empty()) {
+        kept_lines.pop();
+    }
+    if kept_lines.is_empty() {
+        managed
+    } else {
+        format!("{}\n{}", kept_lines.join("\n"), managed)
     }
 }

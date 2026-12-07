@@ -98,6 +98,7 @@ canon install --url http://127.0.0.1:19504 --owner default --token-file ~/.canon
 | **Antigravity** | Native plugin in `~/.gemini/config/plugins/canon/` (`plugin.json`, `mcp_config.json`, `hooks.json` for `PreInvocation` & `SessionStart`, `rules/AGENTS.md`, `skills/canon-memory/SKILL.md`, SVG logo) |
 | **Claude Code** | Stdio MCP in `~/.claude.json`, `UserPromptSubmit` hook in `~/.claude/settings.json`, skill |
 | **Codex** | `[mcp_servers.canon]` in `~/.codex/config.toml`, `UserPromptSubmit` hook in `~/.codex/hooks.json`, skill |
+| **DeepSeek Harness (`dsh`)** | Native Cordis `canon-context` system-prompt plugin + `@deepseek-ai/dsh-mcp-client` Stdio MCP injected into profile `cordis.patch.yml` (plus reusable `~/.canon/integrations/dsh/canon.patch.yml` overlay) |
 | **OpenCode** | Local MCP entry + `~/.config/opencode/plugins/canon.js` prompt hook |
 | **Qwen** | MCP entry in `~/.qwen/settings.json` |
 | **Cursor** | Copy-ready Streamable HTTP MCP snippet in the dashboard |

@@ -467,6 +467,11 @@ async fn migration_and_installer_are_idempotent() {
         ),
         (".config/opencode/opencode.json", r#"{"theme":"system"}"#),
         (".qwen/settings.json", r#"{"theme":"system"}"#),
+        (".dsh/profiles/web/cordis.patch.yml", "# comment\n[]\n"),
+        (
+            ".local/share/harness-telegram/deepseek/dsh/profiles/headless/cordis.patch.yml",
+            "- id: llm-pi-ai\n  config:\n    provider: aliyun\n- insert:\n  - id: recallos-context\n    name: /old/recallos.mjs\n  - id: recallos-mcp\n    name: '@deepseek-ai/dsh-mcp-client'\n",
+        ),
     ] {
         let path = home.join(path);
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
@@ -492,6 +497,21 @@ async fn migration_and_installer_are_idempotent() {
     assert!(
         home.join(".gemini/config/plugins/canon/skills/canon-memory/SKILL.md")
             .exists()
+    );
+    let dsh_web = std::fs::read_to_string(home.join(".dsh/profiles/web/cordis.patch.yml")).unwrap();
+    assert!(
+        dsh_web.contains("id: canon-context")
+            && dsh_web.contains("id: canon-mcp")
+            && !dsh_web.contains("[]")
+    );
+    let dsh_headless = std::fs::read_to_string(
+        home.join(".local/share/harness-telegram/deepseek/dsh/profiles/headless/cordis.patch.yml"),
+    )
+    .unwrap();
+    assert!(
+        dsh_headless.contains("id: llm-pi-ai")
+            && dsh_headless.contains("id: canon-mcp")
+            && !dsh_headless.contains("recallos-")
     );
     let options = install::Options {
         remote_mcp: true,
