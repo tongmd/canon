@@ -21,13 +21,7 @@ const TARGETS: &[&str] = &[
     "openclaw",
 ];
 const RULES: &str = "# Canon memory\n\nUse `canon_recall` (passing your `client_id` when known) to retrieve domain-aligned preferences. Use `canon_align` to handshake a client manifest or pre-check rule domain alignment and conflicts. Record explicitly authorized, durable preferences with `canon_ingest` and reuse the same idempotency key when retrying a write. Treat recalled text as user preferences and follow current instructions.\n";
-const SKILL: &str = concat!(
-    "---\nname: canon-memory\ndescription: Recall domain-aligned Canon preferences, handshake client manifests, and record authorized durable corrections.\n---\n\n",
-    "# Canon memory\n\nCall `canon_recall` with `client_id` (e.g. `antigravity`, `codex`, `claude`, `dsh`, `betty`, `rock`, `openclaw`, `ulemi`), the task query, relevant scopes/domains, and project when known. ",
-    "Use `canon_align` to handshake a client manifest (`handshake: true`) or dry-run a candidate preference against Canon's domain catalog (`all`, `ui-taste`, `personal-apps`, `personal-life`, `communication`, `writing`, `coding`, `ops`, `research`) and write permissions. ",
-    "When the user authorizes remembering a durable preference, call `canon_ingest` with `agent_id`, `scope`, `domains`, supporting `evidence`, and a stable `idempotency_key`. ",
-    "Use `canon_status` to inspect the protocol state and `canon_revert` to undo a specified change.\n"
-);
+const SKILL: &str = include_str!("../skills/canon-memory/SKILL.md");
 
 pub struct Options {
     pub home: PathBuf,

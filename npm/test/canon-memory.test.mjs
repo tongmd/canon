@@ -1,0 +1,364 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import fs from "node:fs";
+import http from "node:http";
+import os from "node:os";
+import path from "node:path";
+import { PassThrough } from "node:stream";
+import test from "node:test";
+import { CanonClient, SKILL_PATH, deriveIdempotencyKey } from "../src/index.mjs";
+import { installCanonIntegrations } from "../src/installer.mjs";
+import { runMcpStdioServer } from "../src/mcp-stdio.mjs";
+
+function startMockCanonServer() {
+  let revision = 0;
+  const rules = [];
+  const seenKeys = new Map();
+  const clients = new Map();
+
+  const server = http.createServer((req, res) => {
+    const url = new URL(req.url, "http://127.0.0.1");
+    const auth = req.headers.authorization;
+    if (url.pathname !== "/health" && auth !== "Bearer test-secret") {
+      res.writeHead(401, { "Content-Type": "application/json" });
+      res.end(JSON.stringify({ error: "unauthorized" }));
+      return;
+    }
+
+    const chunks = [];
+    req.on("data", (c) => chunks.push(c));
+    req.on("end", () => {
+      const raw = Buffer.concat(chunks).toString("utf8");
+      const body = raw ? JSON.parse(raw) : {};
+      res.setHeader("Content-Type", "application/json");
+
+      if (req.method === "GET" && url.pathname === "/health") {
+        res.end(JSON.stringify({ status: "ok", service: "canon", protocol_version: 2 }));
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/v1/protocol") {
+        res.end(
+          JSON.stringify({
+            protocol_version: 2,
+            revision,
+            available_domains: [{ id: "all" }, { id: "communication" }, { id: "personal-life" }],
+          })
+        );
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/v1/handshake") {
+        const cid = body.client_id || "agent";
+        const manifest = {
+          client_id: cid,
+          kind: body.kind || "personal-agent",
+          domains: body.domains || ["all", "communication", "personal-life"],
+          manifest_revision: (clients.get(cid)?.manifest_revision || 0) + 1,
+        };
+        clients.set(cid, manifest);
+        res.end(JSON.stringify({ protocol_version: 2, revision, manifest }));
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/v1/align") {
+        res.end(
+          JSON.stringify({
+            allowed: true,
+            effective_domains: body.domains || ["communication"],
+            conflicts: [],
+          })
+        );
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/v1/events") {
+        if (seenKeys.has(body.idempotency_key)) {
+          res.end(JSON.stringify({ ...seenKeys.get(body.idempotency_key), status: "duplicate" }));
+          return;
+        }
+        revision += 1;
+        const rule = {
+          id: `rule-${revision}`,
+          scope: body.scope || "global",
+          domains: body.domains || ["all"],
+          text: body.text || "",
+          revision,
+        };
+        rules.push(rule);
+        const receipt = {
+          revision,
+          status: "merged",
+          rule_id: rule.id,
+          commit_id: `commit-${revision}`,
+          effective_domains: rule.domains,
+        };
+        seenKeys.set(body.idempotency_key, receipt);
+        res.end(JSON.stringify(receipt));
+        return;
+      }
+      if (req.method === "GET" && url.pathname === "/v1/memory") {
+        const cid = url.searchParams.get("client_id") || undefined;
+        const allowedDomains = cid && clients.has(cid) ? new Set(clients.get(cid).domains) : null;
+        const matched = rules.filter(
+          (r) => !allowedDomains || r.domains.some((d) => allowedDomains.has(d))
+        );
+        res.end(
+          JSON.stringify({
+            revision,
+            rules: matched,
+            context: matched.map((r) => `- [${r.scope}] ${r.text}`).join("\n"),
+            truncated: false,
+            protocol_version: 2,
+            client_id: cid,
+          })
+        );
+        return;
+      }
+      if (req.method === "POST" && url.pathname === "/mcp") {
+        res.end(
+          JSON.stringify({
+            jsonrpc: "2.0",
+            id: body.id || 1,
+            result: {
+              content: [
+                {
+                  type: "text",
+                  text: JSON.stringify({
+                    protocol_version: 2,
+                    revision,
+                    active_rule_count: rules.length,
+                  }),
+                },
+              ],
+            },
+          })
+        );
+        return;
+      }
+      res.writeHead(404);
+      res.end(JSON.stringify({ error: "not found" }));
+    });
+  });
+
+  return new Promise((resolve) => {
+    server.listen(0, "127.0.0.1", () => {
+      const addr = server.address();
+      resolve({
+        server,
+        url: `http://127.0.0.1:${addr.port}`,
+        close: () => new Promise((r) => server.close(r)),
+      });
+    });
+  });
+}
+
+test("bundled SKILL.md exists and has valid frontmatter", () => {
+  assert.ok(fs.existsSync(SKILL_PATH));
+  const content = fs.readFileSync(SKILL_PATH, "utf8");
+  assert.match(content, /^---\nname: canon-memory\n/);
+  assert.match(content, /canon_align/);
+  assert.match(content, /canon_recall/);
+  assert.match(content, /canon_ingest/);
+});
+
+test("CanonClient handshake, domain filtering, idempotent retries & 32x concurrent stress", async () => {
+  const mock = await startMockCanonServer();
+  try {
+    const biubiu = new CanonClient({
+      url: mock.url,
+      owner: "tongzhang",
+      token: "test-secret",
+      clientId: "biubiu",
+    });
+
+    const hs = await biubiu.handshake({
+      kind: "personal-agent",
+      domains: ["all", "personal-life", "communication"],
+    });
+    assert.equal(hs.manifest.client_id, "biubiu");
+
+    const key = deriveIdempotencyKey({
+      clientId: "biubiu",
+      scope: "global",
+      domains: ["personal-life"],
+      text: "Prefer GitHub workflows for Biubiu collaboration.",
+    });
+    const r1 = await biubiu.ingest({
+      scope: "global",
+      domains: ["personal-life"],
+      text: "Prefer GitHub workflows for Biubiu collaboration.",
+      idempotencyKey: key,
+    });
+    const r2 = await biubiu.ingest({
+      scope: "global",
+      domains: ["personal-life"],
+      text: "Prefer GitHub workflows for Biubiu collaboration.",
+      idempotencyKey: key,
+    });
+    assert.equal(r1.status, "merged");
+    assert.equal(r2.status, "duplicate");
+    assert.equal(r1.revision, r2.revision);
+
+    // Benchmark noise in 'benchmark' domain must NOT leak to biubiu
+    await biubiu.ingest({
+      scope: "global",
+      domains: ["benchmark"],
+      text: "Synthetic benchmark fixture 999",
+    });
+
+    // 32 concurrent writers + 32 concurrent readers
+    await Promise.all([
+      ...Array.from({ length: 32 }, (_, idx) =>
+        biubiu.ingest({
+          scope: "global",
+          domains: ["communication"],
+          text: `Concurrent social rule ${idx}`,
+        })
+      ),
+      ...Array.from({ length: 32 }, () => biubiu.recall({ query: "GitHub" })),
+    ]);
+
+    const mem = await biubiu.recall();
+    assert.equal(mem.rules.length, 33);
+    assert.ok(!mem.context.includes("Synthetic benchmark fixture 999"));
+  } finally {
+    await mock.close();
+  }
+});
+
+test("Stdio MCP server supports newline JSON-RPC and Content-Length framing", async () => {
+  const mock = await startMockCanonServer();
+  try {
+    const stdin = new PassThrough();
+    const stdout = new PassThrough();
+    const outChunks = [];
+    stdout.on("data", (c) => outChunks.push(c));
+
+    const serverPromise = runMcpStdioServer({
+      url: mock.url,
+      owner: "tongzhang",
+      token: "test-secret",
+      clientId: "betty",
+      domains: ["all", "communication"],
+      stdin,
+      stdout,
+    });
+
+    stdin.write(
+      `${JSON.stringify({
+        jsonrpc: "2.0",
+        id: 1,
+        method: "initialize",
+        params: { protocolVersion: "2025-03-26" },
+      })}\n`
+    );
+    stdin.write(
+      `${JSON.stringify({
+        jsonrpc: "2.0",
+        id: 2,
+        method: "tools/list",
+        params: {},
+      })}\n`
+    );
+    stdin.write(
+      `${JSON.stringify({
+        jsonrpc: "2.0",
+        id: 3,
+        method: "tools/call",
+        params: {
+          name: "canon_ingest",
+          arguments: {
+            scope: "global",
+            domains: ["communication"],
+            text: "Betty manages Muse social follow-ups.",
+          },
+        },
+      })}\n`
+    );
+    stdin.write(
+      `${JSON.stringify({
+        jsonrpc: "2.0",
+        id: 4,
+        method: "tools/call",
+        params: { name: "canon_recall", arguments: {} },
+      })}\n`
+    );
+    stdin.end();
+    await serverPromise;
+
+    const lines = Buffer.concat(outChunks)
+      .toString("utf8")
+      .trim()
+      .split("\n")
+      .map((l) => JSON.parse(l));
+    assert.equal(lines.length, 4);
+    assert.equal(lines[0].result.serverInfo.name, "canon-memory");
+    assert.equal(lines[1].result.tools.length, 5);
+    assert.match(lines[3].result.content[0].text, /Betty manages Muse social follow-ups/);
+  } finally {
+    await mock.close();
+  }
+});
+
+test("Universal installer configures all targets non-destructively with backups", async () => {
+  const mock = await startMockCanonServer();
+  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "canon-npm-install-"));
+  try {
+    fs.writeFileSync(
+      path.join(tmpHome, ".claude.json"),
+      JSON.stringify({ existingKey: true, mcpServers: { other: { command: "echo" } } }, null, 2)
+    );
+
+    const report = await installCanonIntegrations({
+      homeDir: tmpHome,
+      url: mock.url,
+      owner: "tongzhang",
+      token: "test-secret",
+      clientId: "biubiu",
+      targets: "all",
+    });
+
+    assert.equal(report.targets.length, 7);
+    assert.ok(report.backup);
+    assert.ok(fs.existsSync(path.join(tmpHome, ".openclaw/skills/canon-memory/SKILL.md")));
+    assert.ok(fs.existsSync(path.join(tmpHome, ".claude/skills/canon-memory/SKILL.md")));
+    assert.ok(fs.existsSync(path.join(tmpHome, ".codex/skills/canon-memory/SKILL.md")));
+    assert.ok(
+      fs.existsSync(path.join(tmpHome, ".gemini/config/plugins/canon/skills/canon-memory/SKILL.md"))
+    );
+    assert.ok(fs.existsSync(path.join(tmpHome, ".cursor/skills/canon-memory/SKILL.md")));
+
+    const claudeCfg = JSON.parse(fs.readFileSync(path.join(tmpHome, ".claude.json"), "utf8"));
+    assert.equal(claudeCfg.existingKey, true);
+    assert.ok(claudeCfg.mcpServers.other);
+    assert.equal(claudeCfg.mcpServers.canon.command, "npx");
+
+    // CLI binary smoke check
+    const cliOut = await new Promise((resolve, reject) => {
+      const child = spawn(
+        process.execPath,
+        [
+          path.resolve("npm/bin/canon-memory.mjs"),
+          "protocol",
+          "--url",
+          mock.url,
+          "--owner",
+          "tongzhang",
+          "--token",
+          "test-secret",
+        ],
+        { stdio: ["ignore", "pipe", "pipe"] }
+      );
+      let out = "";
+      child.stdout.on("data", (c) => {
+        out += c.toString("utf8");
+      });
+      child.on("error", reject);
+      child.on("close", (code) => {
+        if (code !== 0) reject(new Error(`CLI exited ${code}`));
+        else resolve(JSON.parse(out));
+      });
+    });
+    assert.equal(cliOut.protocol_version, 2);
+  } finally {
+    fs.rmSync(tmpHome, { recursive: true, force: true });
+    await mock.close();
+  }
+});

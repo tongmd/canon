@@ -1,0 +1,506 @@
+import crypto from "node:crypto";
+import fs from "node:fs";
+import http from "node:http";
+import https from "node:https";
+import os from "node:os";
+import path from "node:path";
+import tls from "node:tls";
+import { fileURLToPath } from "node:url";
+
+export const PACKAGE_VERSION = "0.2.0";
+export const MCP_PROTOCOL_VERSION = "2025-03-26";
+export const SKILL_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../skills/canon-memory/SKILL.md"
+);
+
+const HTTP_AGENT = new http.Agent({ keepAlive: true, maxSockets: 64, maxFreeSockets: 16 });
+const HTTPS_AGENT = new https.Agent({ keepAlive: true, maxSockets: 64, maxFreeSockets: 16 });
+
+function isLoopbackHost(hostname) {
+  return hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1" || hostname === "[::1]";
+}
+
+function shouldBypassProxy(hostname) {
+  if (isLoopbackHost(hostname)) return true;
+  const raw = process.env.NO_PROXY || process.env.no_proxy || "";
+  if (!raw) return false;
+  const host = hostname.toLowerCase();
+  for (const entry of raw.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)) {
+    if (entry === "*") return true;
+    const suffix = entry.startsWith("*.") ? entry.slice(1) : entry.startsWith(".") ? entry : null;
+    if (suffix) {
+      if (host === suffix.slice(1) || host.endsWith(suffix)) return true;
+    } else if (host === entry) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function resolveProxyUrl(targetUrl) {
+  if (shouldBypassProxy(targetUrl.hostname)) return null;
+  const raw =
+    targetUrl.protocol === "https:"
+      ? process.env.HTTPS_PROXY || process.env.https_proxy || process.env.HTTP_PROXY || process.env.http_proxy
+      : process.env.HTTP_PROXY || process.env.http_proxy;
+  if (!raw) return null;
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === "http:" || parsed.protocol === "https:" ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function openProxyTunnel(proxyUrl, targetHost, targetPort, timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const connectModule = proxyUrl.protocol === "https:" ? https : http;
+    const headers = { Host: `${targetHost}:${targetPort}` };
+    if (proxyUrl.username || proxyUrl.password) {
+      const auth = `${decodeURIComponent(proxyUrl.username)}:${decodeURIComponent(proxyUrl.password)}`;
+      headers["Proxy-Authorization"] = `Basic ${Buffer.from(auth).toString("base64")}`;
+    }
+    const req = connectModule.request({
+      host: proxyUrl.hostname,
+      port: proxyUrl.port || (proxyUrl.protocol === "https:" ? 443 : 80),
+      method: "CONNECT",
+      path: `${targetHost}:${targetPort}`,
+      headers,
+      timeout: timeoutMs,
+    });
+    req.once("connect", (res, socket) => {
+      if (res.statusCode !== 200) {
+        socket.destroy();
+        reject(new Error(`Proxy CONNECT failed with HTTP ${res.statusCode}`));
+        return;
+      }
+      const secureSocket = tls.connect({
+        socket,
+        servername: targetHost,
+      });
+      secureSocket.once("secureConnect", () => resolve(secureSocket));
+      secureSocket.once("error", reject);
+    });
+    req.once("timeout", () => {
+      req.destroy(new Error("Proxy CONNECT timed out"));
+    });
+    req.once("error", reject);
+    req.end();
+  });
+}
+
+async function rawHttpRequest(urlObj, { method, headers, body, timeoutMs }) {
+  const proxyUrl = resolveProxyUrl(urlObj);
+  const payload = body == null ? null : Buffer.isBuffer(body) ? body : Buffer.from(body, "utf8");
+  const reqHeaders = { ...headers };
+  if (payload) {
+    reqHeaders["Content-Length"] = String(payload.byteLength);
+  }
+
+  if (proxyUrl && urlObj.protocol === "http:") {
+    if (proxyUrl.username || proxyUrl.password) {
+      const auth = `${decodeURIComponent(proxyUrl.username)}:${decodeURIComponent(proxyUrl.password)}`;
+      reqHeaders["Proxy-Authorization"] = `Basic ${Buffer.from(auth).toString("base64")}`;
+    }
+    return new Promise((resolve, reject) => {
+      const mod = proxyUrl.protocol === "https:" ? https : http;
+      const req = mod.request(
+        {
+          host: proxyUrl.hostname,
+          port: proxyUrl.port || 80,
+          method,
+          path: urlObj.toString(),
+          headers: { ...reqHeaders, Host: urlObj.host },
+          timeout: timeoutMs,
+        },
+        collectResponse(resolve, reject)
+      );
+      req.once("timeout", () => req.destroy(new Error(`Canon request timed out after ${timeoutMs}ms`)));
+      req.once("error", reject);
+      if (payload) req.write(payload);
+      req.end();
+    });
+  }
+
+  let createConnection;
+  let agent = urlObj.protocol === "https:" ? HTTPS_AGENT : HTTP_AGENT;
+  if (proxyUrl && urlObj.protocol === "https:") {
+    const tlsSocket = await openProxyTunnel(
+      proxyUrl,
+      urlObj.hostname,
+      Number(urlObj.port || 443),
+      timeoutMs
+    );
+    agent = false;
+    createConnection = () => tlsSocket;
+  }
+
+  return new Promise((resolve, reject) => {
+    const mod = urlObj.protocol === "https:" ? https : http;
+    const req = mod.request(
+      {
+        protocol: urlObj.protocol,
+        hostname: urlObj.hostname,
+        port: urlObj.port || (urlObj.protocol === "https:" ? 443 : 80),
+        method,
+        path: `${urlObj.pathname}${urlObj.search}`,
+        headers: reqHeaders,
+        agent,
+        createConnection,
+        timeout: timeoutMs,
+      },
+      collectResponse(resolve, reject)
+    );
+    req.once("timeout", () => req.destroy(new Error(`Canon request timed out after ${timeoutMs}ms`)));
+    req.once("error", reject);
+    if (payload) req.write(payload);
+    req.end();
+  });
+}
+
+function collectResponse(resolve, reject) {
+  return (res) => {
+    const chunks = [];
+    res.on("data", (chunk) => chunks.push(chunk));
+    res.on("end", () => {
+      resolve({
+        status: res.statusCode || 0,
+        headers: res.headers,
+        text: Buffer.concat(chunks).toString("utf8"),
+      });
+    });
+    res.on("error", reject);
+  };
+}
+
+export function defaultTokenFile(homeDir = os.homedir()) {
+  return path.join(homeDir, ".canon", "token");
+}
+
+export function readTokenFromEnvOrDisk({ token, tokenFile, baseUrl, homeDir = os.homedir() } = {}) {
+  if (token && String(token).trim()) return String(token).trim();
+  if (process.env.CANON_TOKEN && process.env.CANON_TOKEN.trim()) {
+    return process.env.CANON_TOKEN.trim();
+  }
+  const explicitFile = tokenFile || process.env.CANON_TOKEN_FILE;
+  if (explicitFile) {
+    return fs.readFileSync(explicitFile, "utf8").trim();
+  }
+  const candidate = defaultTokenFile(homeDir);
+  if (fs.existsSync(candidate)) {
+    try {
+      const value = fs.readFileSync(candidate, "utf8").trim();
+      if (value) return value;
+    } catch {
+      // Ignore unreadable fallback token file.
+    }
+  }
+  void baseUrl;
+  return undefined;
+}
+
+export function normalizeBaseUrl(rawUrl) {
+  const input = (rawUrl || process.env.CANON_URL || "http://127.0.0.1:19510").trim().replace(/\/+$/, "");
+  let parsed;
+  try {
+    parsed = new URL(input);
+  } catch {
+    throw new Error(`Invalid Canon URL: ${input}`);
+  }
+  if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error("Canon URL must be an HTTP(S) base URL without embedded credentials, query, or fragment");
+  }
+  if (parsed.pathname.endsWith("/mcp")) {
+    parsed.pathname = parsed.pathname.slice(0, -4) || "/";
+  }
+  return parsed;
+}
+
+export function deriveIdempotencyKey({ clientId, agentId, scope, domains, text, ruleId, deleteRule }) {
+  const hash = crypto
+    .createHash("sha256")
+    .update(
+      JSON.stringify([
+        clientId || "",
+        agentId || "",
+        scope || "global",
+        Array.isArray(domains) ? [...domains].sort() : [],
+        ruleId || "",
+        Boolean(deleteRule),
+        (text || "").trim(),
+      ])
+    )
+    .digest("hex")
+    .slice(0, 32);
+  const prefix = (clientId || agentId || "canon").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 24) || "canon";
+  return `${prefix}/${hash}`;
+}
+
+export class CanonClient {
+  constructor(options = {}) {
+    this.base = normalizeBaseUrl(options.url);
+    this.owner = (options.owner || process.env.CANON_OWNER || "default").trim();
+    this.clientId = (options.clientId || process.env.CANON_CLIENT_ID || "").trim() || undefined;
+    this.timeoutMs = Number(options.timeoutMs || 15000);
+    this.token = readTokenFromEnvOrDisk({
+      token: options.token,
+      tokenFile: options.tokenFile,
+      baseUrl: this.base,
+      homeDir: options.homeDir,
+    });
+  }
+
+  buildUrl(routePath, query = {}, includeOwner = true) {
+    const url = new URL(this.base.toString());
+    const basePrefix = url.pathname.replace(/\/+$/, "");
+    url.pathname = `${basePrefix}${routePath}`;
+    if (includeOwner && this.owner) {
+      url.searchParams.set("owner", this.owner);
+    }
+    for (const [k, v] of Object.entries(query)) {
+      if (v !== undefined && v !== null && v !== "") {
+        url.searchParams.set(k, String(v));
+      }
+    }
+    return url;
+  }
+
+  async request(method, routePath, { query = {}, body, includeOwner = true, expectText = false } = {}) {
+    const url = this.buildUrl(routePath, query, includeOwner);
+    const headers = {
+      Accept: expectText ? "text/plain, application/json" : "application/json",
+      "User-Agent": `canon-memory-js/${PACKAGE_VERSION}`,
+    };
+    if (this.token) {
+      headers.Authorization = `Bearer ${this.token}`;
+    }
+    if (this.clientId) {
+      headers["X-Canon-Client-Id"] = this.clientId;
+    }
+    let serializedBody;
+    if (body !== undefined) {
+      headers["Content-Type"] = "application/json";
+      serializedBody = JSON.stringify(body);
+    }
+    const res = await rawHttpRequest(url, {
+      method,
+      headers,
+      body: serializedBody,
+      timeoutMs: this.timeoutMs,
+    });
+    if (res.status < 200 || res.status >= 300) {
+      let detail = `HTTP ${res.status}`;
+      try {
+        const parsed = JSON.parse(res.text);
+        if (parsed && typeof parsed.error === "string") detail = parsed.error;
+      } catch {
+        if (res.text.trim()) detail = res.text.trim().slice(0, 240);
+      }
+      const err = new Error(`Canon returned ${res.status}: ${detail}`);
+      err.status = res.status;
+      throw err;
+    }
+    if (expectText) return res.text;
+    return res.text ? JSON.parse(res.text) : {};
+  }
+
+  async health() {
+    return this.request("GET", "/health", { includeOwner: false });
+  }
+
+  async protocol() {
+    return this.request("GET", "/v1/protocol");
+  }
+
+  async clients() {
+    return this.request("GET", "/v1/clients");
+  }
+
+  async handshake(manifest = {}) {
+    const payload = {
+      client_id: manifest.client_id || manifest.clientId || this.clientId || "agent",
+      ...(manifest.display_name || manifest.displayName
+        ? { display_name: manifest.display_name || manifest.displayName }
+        : {}),
+      ...(manifest.kind ? { kind: manifest.kind } : {}),
+      ...(manifest.app ? { app: manifest.app } : {}),
+      ...(manifest.project ? { project: manifest.project } : {}),
+      ...(manifest.domains ? { domains: manifest.domains } : {}),
+      ...(manifest.scopes ? { scopes: manifest.scopes } : {}),
+      ...(manifest.writable_domains || manifest.writableDomains
+        ? { writable_domains: manifest.writable_domains || manifest.writableDomains }
+        : {}),
+      ...(manifest.writable_scopes || manifest.writableScopes
+        ? { writable_scopes: manifest.writable_scopes || manifest.writableScopes }
+        : {}),
+      ...(manifest.capabilities ? { capabilities: manifest.capabilities } : {}),
+      ...(manifest.since_rev !== undefined || manifest.sinceRev !== undefined
+        ? { since_rev: manifest.since_rev ?? manifest.sinceRev }
+        : {}),
+    };
+    return this.request("POST", "/v1/handshake", { body: payload });
+  }
+
+  async recall(params = {}) {
+    const scopes = Array.isArray(params.scopes)
+      ? params.scopes.join(",")
+      : params.scopes || "";
+    const domains = Array.isArray(params.domains)
+      ? params.domains.join(",")
+      : params.domains || "";
+    const clientId = params.client_id || params.clientId || this.clientId;
+    return this.request("GET", "/v1/memory", {
+      query: {
+        scopes,
+        domains,
+        client_id: clientId,
+        project: params.project,
+        query: params.query ?? "",
+        since_rev: params.since_rev ?? params.sinceRev,
+        max_chars: params.max_chars ?? params.maxChars ?? 12000,
+      },
+    });
+  }
+
+  async sync(params = {}) {
+    const domains = Array.isArray(params.domains)
+      ? params.domains.join(",")
+      : params.domains || "";
+    const clientId = params.client_id || params.clientId || this.clientId;
+    return this.request("GET", "/v1/sync", {
+      query: {
+        client_id: clientId,
+        domains,
+        project: params.project,
+        since_rev: params.since_rev ?? params.sinceRev ?? 0,
+      },
+    });
+  }
+
+  async align(params = {}) {
+    const payload = {
+      client_id: params.client_id || params.clientId || this.clientId,
+      scope: params.scope || "global",
+      project: params.project,
+      domains: params.domains,
+      text: params.text || "",
+      condition: params.condition,
+    };
+    return this.request("POST", "/v1/align", { body: payload });
+  }
+
+  async ingest(event = {}) {
+    const clientId = event.client_id || event.clientId || this.clientId;
+    const agentId = event.agent_id || event.agentId || clientId || "canon-memory";
+    const deleteRule = Boolean(event.delete || event.kind === "delete");
+    const scope = event.scope || "global";
+    const idempotencyKey =
+      event.idempotency_key ||
+      event.idempotencyKey ||
+      deriveIdempotencyKey({
+        clientId,
+        agentId,
+        scope,
+        domains: event.domains,
+        text: event.text,
+        ruleId: event.rule_id || event.ruleId,
+        deleteRule,
+      });
+
+    const payload = {
+      idempotency_key: idempotencyKey,
+      agent_id: agentId,
+      ...(clientId ? { client_id: clientId } : {}),
+      kind: deleteRule ? "delete" : event.kind || "upsert",
+      scope,
+      ...(event.domains ? { domains: event.domains } : {}),
+      ...(event.project ? { project: event.project } : {}),
+      ...(event.rule_id || event.ruleId ? { rule_id: event.rule_id || event.ruleId } : {}),
+      ...(event.text !== undefined ? { text: event.text } : {}),
+      evidence: event.evidence ?? "",
+      ...(event.condition ? { condition: event.condition } : {}),
+      ...(event.expires_at || event.expiresAt
+        ? { expires_at: event.expires_at || event.expiresAt }
+        : {}),
+      ...(event.priority !== undefined ? { priority: event.priority } : {}),
+    };
+    return this.request("POST", "/v1/events", { body: payload });
+  }
+
+  async ingestBatch(events = []) {
+    const normalized = events.map((event) => {
+      const clientId = event.client_id || event.clientId || this.clientId;
+      const agentId = event.agent_id || event.agentId || clientId || "canon-memory";
+      const scope = event.scope || "global";
+      const deleteRule = Boolean(event.delete || event.kind === "delete");
+      return {
+        ...event,
+        agent_id: agentId,
+        ...(clientId ? { client_id: clientId } : {}),
+        scope,
+        kind: deleteRule ? "delete" : event.kind || "upsert",
+        idempotency_key:
+          event.idempotency_key ||
+          event.idempotencyKey ||
+          deriveIdempotencyKey({
+            clientId,
+            agentId,
+            scope,
+            domains: event.domains,
+            text: event.text,
+            ruleId: event.rule_id || event.ruleId,
+            deleteRule,
+          }),
+      };
+    });
+    return this.request("POST", "/v1/events/batch", { body: { events: normalized } });
+  }
+
+  async revert(params = {}) {
+    const payload = {
+      ...(params.commit_id || params.commitId
+        ? { commit_id: params.commit_id || params.commitId }
+        : {}),
+      ...(params.event_id || params.eventId
+        ? { event_id: params.event_id || params.eventId }
+        : {}),
+      idempotency_key:
+        params.idempotency_key ||
+        params.idempotencyKey ||
+        `revert/${params.commit_id || params.commitId || params.event_id || params.eventId || crypto.randomUUID()}`,
+      ...(params.reason ? { reason: params.reason } : {}),
+      agent_id: params.agent_id || params.agentId || this.clientId || "canon-memory",
+    };
+    return this.request("POST", "/v1/revert", { body: payload });
+  }
+
+  async history(limit = 50) {
+    return this.request("GET", "/v1/merges", { query: { limit } });
+  }
+
+  async export(format = "markdown") {
+    const normalized = format === "md" ? "markdown" : format;
+    return this.request("GET", "/v1/export", {
+      query: { format: normalized },
+      expectText: true,
+    });
+  }
+
+  async status() {
+    const reply = await this.request("POST", "/mcp", {
+      body: {
+        jsonrpc: "2.0",
+        id: 1,
+        method: "tools/call",
+        params: { name: "canon_status", arguments: {} },
+      },
+    });
+    const text = reply?.result?.content?.[0]?.text;
+    return text ? JSON.parse(text) : reply;
+  }
+}
+
+export function loadSkillMarkdown() {
+  return fs.readFileSync(SKILL_PATH, "utf8");
+}
