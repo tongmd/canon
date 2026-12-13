@@ -4,16 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0f17">
-<meta name="description" content="Canon · One authoritative personal memory hub for all your AI agents — single-writer group commits in Rust, lock-free reads, Antigravity native plugin, MCP, and a consumer Personal Dashboard.">
+<meta name="description" content="Canon — One authoritative personal memory hub for all your AI agents — single-writer group commits in Rust, lock-free reads, Antigravity native plugin, MCP, and a consumer Personal Dashboard.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Canon · One Personal Memory for Every AI Agent">
+<meta property="og:title" content="Canon — One Personal Memory for Every AI Agent">
 <meta property="og:description" content="Centralized Rust memory engine with lock-free reads (339k ops/s, 52 µs p99), group-commit single-writer merges, native Antigravity plugin, and an interactive Personal Dashboard.">
 <meta property="og:image" content="https://canon.stonezhang.com/canon-banner.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Canon · One Personal Memory for Every AI Agent">
+<meta name="twitter:title" content="Canon — One Personal Memory for Every AI Agent">
 <meta name="twitter:description" content="High-concurrency Rust memory hub for Antigravity, Codex, Claude Code, OpenCode, and Qwen with a consumer Personal Dashboard.">
 <meta name="twitter:image" content="https://canon.stonezhang.com/canon-banner.png">
-<title>Canon · Personal Memory</title>
+<title>Canon — Personal Memory</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20256%20256%22%20fill%3D%22none%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3CradialGradient%20id%3D%22bg%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2265%25%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23131926%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230B0F17%22%2F%3E%0A%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%3CradialGradient%20id%3D%22starGlow%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23FFFFFF%22%20stop-opacity%3D%221%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%2245%25%22%20stop-color%3D%22%23FDE68A%22%20stop-opacity%3D%220.85%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23F59E0B%22%20stop-opacity%3D%220%22%2F%3E%0A%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22amber%22%20x1%3D%2236%22%20y1%3D%2236%22%20x2%3D%22210%22%20y2%3D%22220%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23FBBF24%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23D97706%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22indigo%22%20x1%3D%2268%22%20y1%3D%2268%22%20x2%3D%22188%22%20y2%3D%22188%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23818CF8%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%234F46E5%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%3C%2Fdefs%3E%0A%20%20%3Crect%20width%3D%22256%22%20height%3D%22256%22%20rx%3D%2256%22%20fill%3D%22url%28%23bg%29%22%2F%3E%0A%20%20%3C%21--%20Outer%20Amber%20Ribbon%20--%3E%0A%20%20%3Cpath%20d%3D%22M%20196%2096%20A%2076%2076%200%201%200%20196%20160%22%20stroke%3D%22url%28%23amber%29%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3C%21--%20Middle%20Ivory%20Ribbon%20--%3E%0A%20%20%3Cpath%20d%3D%22M%20184%20104%20A%2060%2060%200%201%200%20184%20152%22%20stroke%3D%22%23F8FAFC%22%20stroke-width%3D%2211%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3C%21--%20Inner%20Indigo%20Ribbon%20--%3E%0A%20%20%3Cpath%20d%3D%22M%20171%20112%20A%2044%2044%200%201%200%20171%20144%22%20stroke%3D%22url%28%23indigo%29%22%20stroke-width%3D%2211%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3C%21--%20Converging%20Focal%20Core%20--%3E%0A%20%20%3Ccircle%20cx%3D%22192%22%20cy%3D%22128%22%20r%3D%2224%22%20fill%3D%22url%28%23starGlow%29%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M%20192%20108%20L%20196.5%20123.5%20L%20212%20128%20L%20196.5%20132.5%20L%20192%20148%20L%20187.5%20132.5%20L%20172%20128%20L%20187.5%20123.5%20Z%22%20fill%3D%22%23FFFBEB%22%2F%3E%0A%3C%2Fsvg%3E%0A">
 <style>
 :root{color-scheme:dark;--bg:#0b0f17;--rail:#0e131e;--card:#131926;--raised:#171f2f;--line:#252e40;--line-soft:#1f2738;--text:#f1f1f8;--muted:#a4aec2;--dim:#8592ab;--amber:#f59e0b;--amber-text:#ffc36b;--indigo:#818cf8;--green:#5ee5af;--red:#ff9a9e;--radius:15px;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px}
@@ -270,9 +270,9 @@ class DemoStore {
   export(format) {
     const rules=[...this.rules.values()];
     if (format==="json") return JSON.stringify({owner:"demo",revision:this.revision,rules,commits:this.commits},null,2);
-    const memory=rules.map(r=>"## "+r.id+" · "+r.scope+"\n\n"+r.text+"\n\nAgent: "+r.agent_id+" · Revision "+r.revision+(r.condition?"\n\nCondition: "+r.condition:"")+"\n").join("\n");
-    const history=this.commits.map(c=>"## Revision "+c.revision+" · "+c.status+"\n\n"+c.agent_ids.join(", ")+" · "+c.event_count+" events\n\n"+String.fromCharCode(96,96,96)+"json\n"+JSON.stringify(c,null,2)+"\n"+String.fromCharCode(96,96,96)).join("\n\n");
-    return "# Canon memory\n\nOwner **demo** · Revision **"+this.revision+"**\n\n"+memory+"\n# Merge history\n\n"+history;
+    const memory=rules.map(r=>"## "+r.id+", "+r.scope+"\n\n"+r.text+"\n\nAgent: "+r.agent_id+", Revision "+r.revision+(r.condition?"\n\nCondition: "+r.condition:"")+"\n").join("\n");
+    const history=this.commits.map(c=>"## Revision "+c.revision+", "+c.status+"\n\n"+c.agent_ids.join(", ")+", "+c.event_count+" events\n\n"+String.fromCharCode(96,96,96)+"json\n"+JSON.stringify(c,null,2)+"\n"+String.fromCharCode(96,96,96)).join("\n\n");
+    return "# Canon memory\n\nOwner **demo**, Revision **"+this.revision+"**\n\n"+memory+"\n# Merge history\n\n"+history;
   }
 }
 let demo;
@@ -361,19 +361,19 @@ function renderActivity() {
   $("activity").innerHTML=state.commits.slice(0,5).map(c=>'<article><span class="activity-icon'+(c.conflict_notes.length?" amber":"")+'">'+
     icon(c.conflict_notes.length?"conflict":c.kind==="revert"?"history":"merges")+'</span><div><strong>'+
     e(c.agent_ids.slice(0,2).join(", "))+(c.agent_ids.length>2?" +"+(c.agent_ids.length-2):"")+
-    '</strong><small>'+e(labelStatus(c.status))+' · '+fmt(c.event_count)+' '+e(t(c.event_count===1?"event":"events"))+
+    '</strong><small>'+e(labelStatus(c.status))+', '+fmt(c.event_count)+' '+e(t(c.event_count===1?"event":"events"))+
     '<br>'+e(time(c.created_at))+'</small></div></article>').join("")||empty("noMerges");
 }
 function renderFeed() {
   const target=$(state.tab==="merges"?"merge-feed":"history-feed");
   const expanded=new Set([...target.querySelectorAll("details[open]")].map(detail=>detail.dataset.commit));
   const feed=state.commits.map(c=>{
-    const effects=(c.events||[]).map(({event,receipt})=>'<li><strong>'+e(event.agent_id)+'</strong> · '+e(event.kind)+
-      ' · '+e(event.text||receipt.rule_id||event.evidence||"")+'</li>').join("");
+    const effects=(c.events||[]).map(({event,receipt})=>'<li><strong>'+e(event.agent_id)+'</strong>, '+e(event.kind)+
+      ', '+e(event.text||receipt.rule_id||event.evidence||"")+'</li>').join("");
     return '<article class="commit panel"><div class="commit-title"><div><h2>'+e(t("revision"))+' '+e(c.revision)+'</h2><div class="commit-meta">'+
       chip(labelStatus(c.status),c.conflict_notes.length?"conflict":c.kind==="revert"?"reverted":"")+
       '<span>'+fmt(c.event_count)+' '+e(t(c.event_count===1?"event":"events"))+'</span><span>'+fmt(c.latency_us)+' µs</span><span>'+e(time(c.created_at))+'</span></div></div>'+
-      (c.rule_ids.length?button(t("revert"),"history","revert",c.commit_id):"")+'</div><p>'+e(c.agent_ids.join(" · "))+'</p>'+
+      (c.rule_ids.length?button(t("revert"),"history","revert",c.commit_id):"")+'</div><p>'+e(c.agent_ids.join(", "))+'</p>'+
       (c.conflict_notes.length?'<div class="conflict-box">'+c.conflict_notes.map(e).join("<br>")+'</div>':"")+
       (effects?'<details data-commit="'+e(c.commit_id)+'"'+(expanded.has(c.commit_id)?" open":"")+'><summary>'+e(t("details"))+'</summary><ul>'+effects+'</ul></details>':"")+'</article>';
   }).join("")||'<div class="panel">'+empty("noMerges")+'</div>';
@@ -402,7 +402,7 @@ function renderLab() {
     [t("batch"),largest||"—"],["p95 "+t("latency"),p95==null?"—":fmt(p95)+" ms"]];
   $("lab-display").innerHTML='<p>'+e(t("labScope"))+'</p><div class="lab-grid">'+Array.from({length:32},(_,i)=>{
     const slot=lab?.slots[i], status=slot?.status;
-    return '<span class="'+(status||"")+'" title="'+(i+1)+(status&&status!=="pending"?" · "+e(labelStatus(status)):"")+'"></span>';
+    return '<span class="'+(status||"")+'" title="'+(i+1)+(status&&status!=="pending"?", "+e(labelStatus(status)):"")+'"></span>';
   }).join("")+'</div><div class="legend"><span style="--key:#4ba6bc">'+e(t("merged"))+'</span><span style="--key:#8288ed">'+e(t("retry"))+
     '</span><span style="--key:#d48940">'+e(t("conflict"))+'</span><span style="--key:#ff8494">'+e(t("failed"))+'</span></div><div class="lab-metrics">'+
     metrics.map(([name,value])=>'<div><small>'+e(name)+'</small><strong>'+e(value)+'</strong></div>').join("")+'</div>'+
@@ -425,7 +425,7 @@ function render() {
   $("banner").hidden=!(state.mode==="demo"||state.error);
   $("banner").classList.toggle("error",!!state.error);
   $("banner").innerHTML=state.error?icon("conflict")+e(t(state.error)):icon("flash")+'<span><strong>'+e(t("demoBanner"))+
-    '</strong> · '+e(t("selfHost"))+' <code>cargo install --git https://github.com/tongmd/canon</code></span>';
+    '</strong>&emsp;'+e(t("selfHost"))+'&emsp;<code>cargo install --git https://github.com/tongmd/canon</code></span>';
   $("search-icon").innerHTML=icon("search"); $("search").placeholder=t("search"); $("search").setAttribute("aria-label",t("search"));
   $("close-rule").innerHTML=$("close-connection").innerHTML=icon("close");
   $("close-rule").setAttribute("aria-label",t("close")); $("close-connection").setAttribute("aria-label",t("close"));
