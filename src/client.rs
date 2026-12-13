@@ -1,6 +1,10 @@
 use crate::{
     engine::Engine,
     model::{IngestEvent, Receipt, Revert},
+    protocol::{
+        AlignRequest, AlignResult, HandshakeRequest, HandshakeResponse, PROTOCOL_VERSION,
+        ProtocolDescriptor, domain_catalog,
+    },
     search::{Memory, Recall},
 };
 use anyhow::{Context, Result, bail};
@@ -101,7 +105,7 @@ impl Remote {
             .is_some_and(|host| matches!(host, "localhost" | "127.0.0.1" | "[::1]"));
         let token = token
             .or_else(|| {
-                (loopback && base.port() == Some(19510))
+                (loopback && matches!(base.port(), Some(19510 | 19504)))
                     .then(|| std::fs::read_to_string(default_token_file()).ok())
                     .flatten()
             })
@@ -183,6 +187,15 @@ impl Client {
                     ("query", query.query.clone()),
                     ("max_chars", query.max_chars.to_string()),
                 ];
+                if !query.domains.is_empty() {
+                    params.push(("domains", query.domains.join(",")));
+                }
+                if let Some(client_id) = &query.client_id {
+                    params.push(("client_id", client_id.clone()));
+                }
+                if let Some(since_rev) = query.since_rev {
+                    params.push(("since_rev", since_rev.to_string()));
+                }
                 if let Some(project) = &query.project {
                     params.push(("project", project.clone()));
                 }
@@ -271,15 +284,71 @@ impl Client {
         }
     }
 
+    pub async fn protocol(&self, owner: &str) -> Result<ProtocolDescriptor> {
+        match self {
+            Self::Local(engine) => Ok(engine.protocol(owner)?),
+            Self::Remote(remote) => {
+                remote
+                    .json(Method::GET, "/v1/protocol", owner, &[], None)
+                    .await
+            }
+        }
+    }
+
+    pub async fn handshake(
+        &self,
+        owner: &str,
+        request: HandshakeRequest,
+    ) -> Result<HandshakeResponse> {
+        match self {
+            Self::Local(engine) => Ok(engine.handshake(owner, request).await?),
+            Self::Remote(remote) => {
+                remote
+                    .json(
+                        Method::POST,
+                        "/v1/handshake",
+                        owner,
+                        &[],
+                        Some(serde_json::to_value(request)?),
+                    )
+                    .await
+            }
+        }
+    }
+
+    pub async fn align(&self, owner: &str, request: &AlignRequest) -> Result<AlignResult> {
+        match self {
+            Self::Local(engine) => Ok(engine.align(owner, request)?),
+            Self::Remote(remote) => {
+                remote
+                    .json(
+                        Method::POST,
+                        "/v1/align",
+                        owner,
+                        &[],
+                        Some(serde_json::to_value(request)?),
+                    )
+                    .await
+            }
+        }
+    }
+
     pub async fn status(&self, owner: &str) -> Result<Value> {
         match self {
             Self::Local(engine) => {
                 let snapshot = engine.snapshot(owner)?;
                 let now = chrono::Utc::now();
-                Ok(
-                    json!({"revision":snapshot.revision,"active_rule_count":snapshot.rules.iter().filter(|r|r.is_active(now)).count(),
-                    "connected_agents":snapshot.agents,"recent_conflicts":snapshot.recent_conflicts}),
-                )
+                let clients: Vec<_> = snapshot.clients.values().map(|c| (**c).clone()).collect();
+                let domains: Vec<_> = domain_catalog().into_iter().map(|d| d.id).collect();
+                Ok(json!({
+                    "protocol_version": PROTOCOL_VERSION,
+                    "revision": snapshot.revision,
+                    "active_rule_count": snapshot.rules.iter().filter(|r| r.is_active(now)).count(),
+                    "available_domains": domains,
+                    "registered_clients": clients,
+                    "connected_agents": snapshot.agents,
+                    "recent_conflicts": snapshot.recent_conflicts
+                }))
             }
             Self::Remote(remote) => {
                 let reply: Value = remote.json(Method::POST,"/mcp",owner,&[],Some(json!({

@@ -7,6 +7,7 @@ pub mod install;
 pub mod mcp;
 pub mod migrate;
 pub mod model;
+pub mod protocol;
 pub mod search;
 pub mod server;
 mod storage;

@@ -5,6 +5,7 @@ use canon::{
     engine::{Durability, Engine},
     hook, install, mcp, migrate,
     model::{IngestEvent, Kind, Revert, validate_label},
+    protocol::{AlignRequest, ClientKind, HandshakeRequest},
     search::{DEFAULT_MAX_CHARS, Recall},
     server,
 };
@@ -65,14 +66,20 @@ enum Command {
     },
     /// Exercise concurrent reads and group commits against a temporary WAL database.
     Bench(bench::Options),
-    /// Retrieve scoped canonical memories.
+    /// Retrieve scoped and domain-aligned canonical memories.
     Recall {
         #[command(flatten)]
         access: Access,
+        #[arg(long)]
+        client_id: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        domains: Vec<String>,
         #[arg(long, value_delimiter = ',')]
         scopes: Vec<String>,
         #[arg(long)]
         project: Option<String>,
+        #[arg(long)]
+        since_rev: Option<u64>,
         #[arg(long)]
         query: Option<String>,
         #[arg(value_name = "QUERY", conflicts_with = "query")]
@@ -82,10 +89,63 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// Inspect Canon protocol version, canonical domain catalog, and registered client manifests.
+    Protocol {
+        #[command(flatten)]
+        access: Access,
+    },
+    /// Register or update a client's alignment manifest and return negotiated contract + delta.
+    Handshake {
+        #[command(flatten)]
+        access: Access,
+        #[arg(long)]
+        client_id: String,
+        #[arg(long)]
+        display_name: Option<String>,
+        #[arg(long)]
+        kind: Option<String>,
+        #[arg(long)]
+        app: Option<String>,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        domains: Option<Vec<String>>,
+        #[arg(long, value_delimiter = ',')]
+        scopes: Option<Vec<String>>,
+        #[arg(long, value_delimiter = ',')]
+        writable_domains: Option<Vec<String>>,
+        #[arg(long, value_delimiter = ',')]
+        writable_scopes: Option<Vec<String>>,
+        #[arg(long)]
+        since_rev: Option<u64>,
+    },
+    /// Dry-run a candidate rule against Canon's domain taxonomy and client manifest boundaries.
+    Align {
+        #[command(flatten)]
+        access: Access,
+        #[arg(long)]
+        client_id: Option<String>,
+        #[arg(long)]
+        scope: Option<String>,
+        #[arg(long)]
+        project: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        domains: Vec<String>,
+        #[arg(long)]
+        condition: Option<String>,
+        #[arg(long)]
+        text: Option<String>,
+        #[arg(value_name = "TEXT", conflicts_with = "text")]
+        positional_text: Option<String>,
+    },
     /// Record a new rule, observation, or soft deletion.
     Ingest {
         #[command(flatten)]
         access: Access,
+        #[arg(long)]
+        client_id: Option<String>,
+        #[arg(long, value_delimiter = ',')]
+        domains: Vec<String>,
         #[arg(long, default_value = "global")]
         scope: String,
         #[arg(long)]
@@ -299,8 +359,11 @@ async fn main() -> Result<()> {
         Command::Bench(options) => bench::run(options).await?.print(),
         Command::Recall {
             access,
+            client_id,
+            domains,
             scopes,
             project,
+            since_rev,
             query,
             positional_query,
             max_chars,
@@ -312,6 +375,9 @@ async fn main() -> Result<()> {
                     project,
                     query: query.or(positional_query).unwrap_or_default(),
                     max_chars,
+                    client_id,
+                    domains,
+                    since_rev,
                 })
                 .await?;
             if json {
@@ -320,8 +386,85 @@ async fn main() -> Result<()> {
                 print!("{}", memory.context);
             }
         }
+        Command::Protocol { access } => {
+            print_json(access.client()?.protocol(&access.owner).await?)?;
+        }
+        Command::Handshake {
+            access,
+            client_id,
+            display_name,
+            kind,
+            app,
+            project,
+            domains,
+            scopes,
+            writable_domains,
+            writable_scopes,
+            since_rev,
+        } => {
+            let parsed_kind = match kind.as_deref() {
+                None => None,
+                Some("app") => Some(ClientKind::App),
+                Some("personal-agent") => Some(ClientKind::PersonalAgent),
+                Some("coding-agent") => Some(ClientKind::CodingAgent),
+                Some(other) => {
+                    bail!("Invalid kind {other:?}; use app, personal-agent, or coding-agent")
+                }
+            };
+            print_json(
+                access
+                    .client()?
+                    .handshake(
+                        &access.owner,
+                        HandshakeRequest {
+                            client_id,
+                            display_name,
+                            kind: parsed_kind,
+                            app,
+                            project,
+                            domains,
+                            scopes,
+                            writable_domains,
+                            writable_scopes,
+                            protocol_version: None,
+                            since_rev,
+                            capabilities: None,
+                        },
+                    )
+                    .await?,
+            )?;
+        }
+        Command::Align {
+            access,
+            client_id,
+            scope,
+            project,
+            domains,
+            condition,
+            text,
+            positional_text,
+        } => {
+            print_json(
+                access
+                    .client()?
+                    .align(
+                        &access.owner,
+                        &AlignRequest {
+                            client_id,
+                            scope,
+                            project,
+                            domains,
+                            text: text.or(positional_text).unwrap_or_default(),
+                            condition,
+                        },
+                    )
+                    .await?,
+            )?;
+        }
         Command::Ingest {
             access,
+            client_id,
+            domains,
             scope,
             project,
             rule_id,
@@ -348,6 +491,8 @@ async fn main() -> Result<()> {
                 condition,
                 expires_at,
                 priority,
+                client_id,
+                domains,
                 ..Default::default()
             };
             event.validate()?;

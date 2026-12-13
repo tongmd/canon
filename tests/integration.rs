@@ -362,7 +362,23 @@ async fn mcp_transports_and_hooks() {
     )
     .await
     .unwrap();
-    assert_eq!(response["result"]["tools"].as_array().unwrap().len(), 4);
+    assert_eq!(response["result"]["tools"].as_array().unwrap().len(), 5);
+    let align_call = json!({
+        "jsonrpc": "2.0",
+        "method": "tools/call",
+        "id": 3,
+        "params": {
+            "name": "canon_align",
+            "arguments": {
+                "handshake": true,
+                "client_id": "betty",
+                "since_rev": 0
+            }
+        }
+    });
+    let (status, reply) = send(&app, "POST", "/mcp", Some(align_call), true, None).await;
+    assert_eq!(status, StatusCode::OK, "{reply}");
+    assert!(reply.contains("Muse") && reply.contains("personal-life"));
 
     let access = Access {
         db: path,
@@ -588,4 +604,205 @@ async fn split_large_batches_and_isolate_owners() {
         .await
         .unwrap();
     assert_eq!(latest.revision, handle.revision + 1);
+}
+
+#[tokio::test]
+async fn client_manifest_handshake_domain_isolation_and_delta_sync() {
+    let root = tempdir().unwrap();
+    let path = root.path().join("canon.db");
+    let engine = Engine::open(&path, Default::default()).unwrap();
+    let app = server::router(engine, "tong".into(), Some("testing-token".into()));
+
+    // 1. Protocol discovery exposes canonical domains and endpoints.
+    let (status, proto_raw) = send(&app, "GET", "/v1/protocol", None, true, None).await;
+    assert_eq!(status, StatusCode::OK, "{proto_raw}");
+    let proto: Value = serde_json::from_str(&proto_raw).unwrap();
+    assert_eq!(proto["protocol_version"], 2);
+    assert!(
+        proto["available_domains"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|d| d["id"] == "personal-apps")
+    );
+
+    // 2. Seed heterogeneous rules across ops, research, coding, personal-life, ui-taste, ulemi, and benchmark.
+    let seed = json!({
+        "events": [
+            {
+                "idempotency_key": "seed/ops",
+                "agent_id": "antigravity",
+                "scope": "global",
+                "domains": ["ops"],
+                "text": "访问 kiti 使用 ssh zhangtong@10.176.56.72 -p 10246"
+            },
+            {
+                "idempotency_key": "seed/arxiv",
+                "agent_id": "antigravity",
+                "scope": "global",
+                "domains": ["research"],
+                "text": "投稿 arXiv 分类永远不要选择 cs.AI"
+            },
+            {
+                "idempotency_key": "seed/ui",
+                "agent_id": "codex",
+                "scope": "global",
+                "domains": ["ui-taste"],
+                "text": "所有网页都不要使用中点作装饰分隔符"
+            },
+            {
+                "idempotency_key": "seed/betty-rock",
+                "agent_id": "codex",
+                "scope": "global",
+                "domains": ["personal-life", "communication"],
+                "text": "Muse 里的助手叫 Betty，Dots 里的助手叫 Rock"
+            },
+            {
+                "idempotency_key": "seed/ulemi-proj",
+                "agent_id": "ulemi",
+                "client_id": "ulemi",
+                "scope": "project",
+                "project": "ulemi",
+                "text": "打开应用优先展示清单内容，折叠新增表单"
+            },
+            {
+                "idempotency_key": "seed/bench",
+                "agent_id": "liveui",
+                "scope": "liveui",
+                "text": "Saved notes must use AppWorld simple_note prefixed LiveUI演示756"
+            }
+        ]
+    });
+    let (status, seed_reply) = send(&app, "POST", "/v1/events/batch", Some(seed), true, None).await;
+    assert_eq!(status, StatusCode::OK, "{seed_reply}");
+
+    // 3. Handshake Ulemi, Betty, Rock, and Codex.
+    for client_id in ["ulemi", "betty", "rock", "codex"] {
+        let (status, hs_raw) = send(
+            &app,
+            "POST",
+            "/v1/handshake",
+            Some(json!({"client_id": client_id, "since_rev": 0})),
+            true,
+            None,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{hs_raw}");
+        let hs: Value = serde_json::from_str(&hs_raw).unwrap();
+        assert_eq!(hs["manifest"]["client_id"], client_id);
+        assert!(hs["delta"]["has_changes"].as_bool().unwrap());
+    }
+
+    // 4. Ulemi recall receives ONLY ui-taste, communication, and project=ulemi rules (zero ops/arxiv/benchmark!).
+    let (status, ulemi_raw) =
+        send(&app, "GET", "/v1/memory?client_id=ulemi", None, true, None).await;
+    assert_eq!(status, StatusCode::OK, "{ulemi_raw}");
+    let ulemi_mem: Value = serde_json::from_str(&ulemi_raw).unwrap();
+    let ulemi_ctx = ulemi_mem["context"].as_str().unwrap();
+    assert!(ulemi_ctx.contains("不要使用中点"));
+    assert!(ulemi_ctx.contains("优先展示清单内容"));
+    assert!(!ulemi_ctx.contains("10.176.56.72"));
+    assert!(!ulemi_ctx.contains("cs.AI"));
+    assert!(!ulemi_ctx.contains("LiveUI演示756"));
+
+    // 5. Betty recall receives personal-life + ui-taste + communication (zero SSH/arXiv/benchmark!).
+    let (_, betty_raw) = send(&app, "GET", "/v1/memory?client_id=betty", None, true, None).await;
+    let betty_ctx = serde_json::from_str::<Value>(&betty_raw).unwrap()["context"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(betty_ctx.contains("Betty"));
+    assert!(!betty_ctx.contains("10.176.56.72"));
+    assert!(!betty_ctx.contains("cs.AI"));
+    assert!(!betty_ctx.contains("LiveUI演示756"));
+    assert!(!betty_ctx.contains("优先展示清单内容"));
+
+    // 6. Codex recall receives ops + arxiv + ui-taste + Betty/Rock, but zero LiveUI演示756 benchmark noise!
+    let (_, codex_raw) = send(&app, "GET", "/v1/memory?client_id=codex", None, true, None).await;
+    let codex_ctx = serde_json::from_str::<Value>(&codex_raw).unwrap()["context"]
+        .as_str()
+        .unwrap()
+        .to_owned();
+    assert!(codex_ctx.contains("10.176.56.72"));
+    assert!(codex_ctx.contains("cs.AI"));
+    assert!(!codex_ctx.contains("LiveUI演示756"));
+
+    // 7. Negotiated alignment & write-boundary guardrail: Ulemi cannot write global ops rules.
+    let (status, align_raw) = send(
+        &app,
+        "POST",
+        "/v1/align",
+        Some(json!({
+            "client_id": "ulemi",
+            "scope": "global",
+            "domains": ["ops"],
+            "text": "Change SSH port"
+        })),
+        true,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{align_raw}");
+    let aligned: Value = serde_json::from_str(&align_raw).unwrap();
+    assert_eq!(aligned["allowed"], false);
+    assert_eq!(aligned["recommended_scope"], "project");
+    assert_eq!(aligned["recommended_project"], "ulemi");
+
+    let (status, forbidden_write) = send(
+        &app,
+        "POST",
+        "/v1/events",
+        Some(json!({
+            "idempotency_key": "ulemi/bad-global",
+            "agent_id": "ulemi",
+            "client_id": "ulemi",
+            "scope": "global",
+            "text": "Overwrite global SSH settings"
+        })),
+        true,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST, "{forbidden_write}");
+
+    // 8. Delta sync tracks client-relevant additions after base_rev.
+    let base_rev = ulemi_mem["revision"].as_u64().unwrap();
+    let (status, ok_write) = send(
+        &app,
+        "POST",
+        "/v1/events",
+        Some(json!({
+            "idempotency_key": "ulemi/new-pref",
+            "agent_id": "ulemi",
+            "client_id": "ulemi",
+            "scope": "project",
+            "project": "ulemi",
+            "text": "默认不填充虚假示例数据"
+        })),
+        true,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{ok_write}");
+    let (status, sync_raw) = send(
+        &app,
+        "GET",
+        &format!("/v1/sync?client_id=ulemi&since_rev={base_rev}"),
+        None,
+        true,
+        None,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK, "{sync_raw}");
+    let sync: Value = serde_json::from_str(&sync_raw).unwrap();
+    assert_eq!(sync["delta"]["has_changes"], true);
+    assert_eq!(sync["delta"]["upserted_rules"].as_array().unwrap().len(), 1);
+
+    // 9. Registered client manifests survive Engine restart.
+    drop(app);
+    let reopened = Engine::open(&path, Default::default()).unwrap();
+    let snapshot = reopened.snapshot("tong").unwrap();
+    assert!(snapshot.clients.contains_key("ulemi"));
+    assert!(snapshot.clients.contains_key("betty"));
+    assert!(snapshot.clients.contains_key("rock"));
 }

@@ -61,6 +61,10 @@ pub struct IngestEvent {
     pub attributes: Map<String, Value>,
     #[serde(default)]
     pub active: Option<bool>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub domains: Vec<String>,
 }
 
 impl IngestEvent {
@@ -77,6 +81,17 @@ impl IngestEvent {
         }
         if let Some(rule_id) = &self.rule_id {
             validate_label("rule_id", rule_id, 256)?;
+        }
+        if let Some(client_id) = &self.client_id {
+            validate_label("client_id", client_id, 128)?;
+        }
+        if self.domains.len() > 32 {
+            return Err(Error::Invalid(
+                "domains may contain at most 32 entries".into(),
+            ));
+        }
+        for domain in &self.domains {
+            validate_label("domain", domain, 64)?;
         }
         if self.kind == Kind::Revert || (self.kind == Kind::Delete && self.rule_id.is_none()) {
             return Err(Error::Invalid(
@@ -125,11 +140,17 @@ pub struct Rule {
     pub updated_at: DateTime<Utc>,
     #[serde(default)]
     pub attributes: Map<String, Value>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub domains: Vec<String>,
 }
 
 impl Rule {
     pub fn is_active(&self, now: DateTime<Utc>) -> bool {
         self.active && self.expires_at.is_none_or(|end| end > now)
+    }
+
+    pub fn effective_domains(&self) -> Vec<String> {
+        crate::protocol::infer_rule_domains(self)
     }
 }
 
@@ -142,6 +163,10 @@ pub struct Receipt {
     pub event_id: String,
     pub conflict_notes: Vec<String>,
     pub latency_us: u64,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub effective_domains: Vec<String>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub alignment_notes: Vec<String>,
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize)]

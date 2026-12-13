@@ -4,6 +4,11 @@ use crate::{
         Agent, Change, Error, IngestEvent, Kind, MergeCommit, Receipt, RecordedEvent, Result,
         Revert, Rule, validate_label,
     },
+    protocol::{
+        AlignRequest, AlignResult, ClientManifest, DomainSpec, HandshakeRequest, HandshakeResponse,
+        PROTOCOL_EDITION, PROTOCOL_VERSION, ProtocolDescriptor, domain_catalog, preset_manifest,
+        preset_manifests,
+    },
     search::{CompiledSnapshot, Memory, Recall},
     storage,
 };
@@ -57,6 +62,7 @@ pub struct UserActorHandle {
 enum Command {
     Ingest(IngestEvent, Instant, oneshot::Sender<Result<Receipt>>),
     Revert(Revert, Instant, oneshot::Sender<Result<Receipt>>),
+    Handshake(HandshakeRequest, oneshot::Sender<Result<HandshakeResponse>>),
 }
 
 #[derive(Serialize)]
@@ -249,10 +255,12 @@ impl Engine {
             .into_iter()
             .find(|(name, _)| name == owner)
             .map_or(0, |(_, revision)| revision);
-        Ok(CompiledSnapshot::new(
+        let clients: BTreeMap<_, _> = storage::clients(&tx, owner)?.into_iter().collect();
+        Ok(CompiledSnapshot::with_clients(
             revision,
             storage::rules(&tx, owner)?.into_values(),
             Vec::new(),
+            clients,
             Vec::new(),
         )
         .recall(request))
@@ -268,12 +276,67 @@ impl Engine {
         {
             return Ok(user.recall(request));
         }
-        Ok(Memory {
-            revision: 0,
-            rules: Vec::new(),
-            context: String::new(),
-            truncated: false,
+        Ok(CompiledSnapshot::new(0, [], Vec::new(), Vec::new()).recall(request))
+    }
+
+    pub fn protocol(&self, owner: &str) -> Result<ProtocolDescriptor> {
+        let snapshot = self.snapshot(owner)?;
+        let registered_clients = snapshot.clients.values().map(|c| (**c).clone()).collect();
+        let preset_client_ids = preset_manifests()
+            .into_iter()
+            .map(|m| m.client_id)
+            .collect();
+        let available_domains: Vec<DomainSpec> = domain_catalog();
+        Ok(ProtocolDescriptor {
+            protocol_version: PROTOCOL_VERSION,
+            protocol_edition: PROTOCOL_EDITION.into(),
+            revision: snapshot.revision,
+            available_domains,
+            registered_clients,
+            preset_client_ids,
+            endpoints: serde_json::json!({
+                "protocol": "GET /v1/protocol",
+                "handshake": "POST /v1/handshake",
+                "client_manifest": "PUT /v1/clients/{client_id}/manifest",
+                "clients": "GET /v1/clients",
+                "memory": "GET /v1/memory?client_id=...&since_rev=...",
+                "sync": "GET /v1/sync?client_id=...&since_rev=...",
+                "align": "POST /v1/align",
+                "events": "POST /v1/events",
+                "mcp": "POST /mcp"
+            }),
         })
+    }
+
+    pub fn align(&self, owner: &str, request: &AlignRequest) -> Result<AlignResult> {
+        if let Some(cid) = &request.client_id {
+            validate_label("client_id", cid, 128)?;
+        }
+        if let Some(scope) = &request.scope {
+            validate_label("scope", scope, 100)?;
+        }
+        if let Some(project) = &request.project {
+            validate_label("project", project, 200)?;
+        }
+        for domain in &request.domains {
+            validate_label("domain", domain, 64)?;
+        }
+        Ok(self.snapshot(owner)?.align(request))
+    }
+
+    pub async fn handshake(
+        &self,
+        owner: &str,
+        request: HandshakeRequest,
+    ) -> Result<HandshakeResponse> {
+        validate_label("client_id", &request.client_id, 128)?;
+        let user = self.user(owner)?;
+        let (tx, rx) = oneshot::channel();
+        user.tx
+            .send(Command::Handshake(request, tx))
+            .await
+            .map_err(internal)?;
+        rx.await.map_err(internal)?
     }
 
     pub async fn ingest(&self, owner: &str, event: IngestEvent) -> Result<Receipt> {
@@ -413,6 +476,7 @@ struct Actor {
     owner: String,
     db: Connection,
     rules: HashMap<String, Arc<Rule>>,
+    clients: BTreeMap<String, Arc<ClientManifest>>,
     revision: u64,
     index: MatchIndex,
     seen: HashSet<String>,
@@ -432,6 +496,7 @@ impl Actor {
         dirty_wal: Arc<AtomicBool>,
     ) -> anyhow::Result<Self> {
         let rules = storage::rules(&db, &owner)?;
+        let clients: BTreeMap<_, _> = storage::clients(&db, &owner)?.into_iter().collect();
         let mut index = MatchIndex::default();
         for rule in rules.values() {
             index.update(None, Some(rule));
@@ -442,6 +507,7 @@ impl Actor {
             owner,
             db,
             rules,
+            clients,
             revision,
             index,
             seen: HashSet::new(),
@@ -468,12 +534,59 @@ impl Actor {
     }
 
     fn compile(&self) -> CompiledSnapshot {
-        CompiledSnapshot::new(
+        CompiledSnapshot::with_clients(
             self.revision,
             self.rules.values().cloned(),
             self.agents.values().cloned().collect(),
+            self.clients.clone(),
             self.recent_conflicts.clone(),
         )
+    }
+
+    fn resolve_manifest(&self, client_id: &str) -> Option<ClientManifest> {
+        let key = client_id.trim().to_ascii_lowercase();
+        self.clients
+            .get(&key)
+            .map(|c| (**c).clone())
+            .or_else(|| preset_manifest(&key))
+    }
+
+    fn validate_client_write(&self, event: &IngestEvent) -> Result<Option<ClientManifest>> {
+        let Some(client_id) = &event.client_id else {
+            return Ok(preset_manifest(&event.agent_id));
+        };
+        let Some(manifest) = self.resolve_manifest(client_id) else {
+            return Ok(None);
+        };
+        if !manifest.can_write_scope(&event.scope, event.project.as_deref()) {
+            return Err(Error::Invalid(format!(
+                "Client '{}' cannot write scope '{}' (allowed scopes: {})",
+                manifest.client_id,
+                event.scope,
+                manifest.writable_scopes.join(", ")
+            )));
+        }
+        if !event.domains.is_empty()
+            && let Some(bad) = event.domains.iter().find(|d| !manifest.can_write_domain(d))
+        {
+            return Err(Error::Invalid(format!(
+                "Client '{}' cannot write domain '{}' (allowed domains: {})",
+                manifest.client_id,
+                bad,
+                manifest.writable_domains.join(", ")
+            )));
+        }
+        if event.kind == Kind::Delete
+            && let Some(rule_id) = &event.rule_id
+            && let Some(existing) = self.rules.get(rule_id)
+            && !manifest.can_write_scope(&existing.scope, existing.project.as_deref())
+        {
+            return Err(Error::Invalid(format!(
+                "Client '{}' cannot delete rule '{}' in scope '{}'",
+                manifest.client_id, rule_id, existing.scope
+            )));
+        }
+        Ok(Some(manifest))
     }
 
     fn track(&mut self, record: &RecordedEvent, now: DateTime<Utc>) {
@@ -518,8 +631,47 @@ impl Actor {
                     let result = self.revert(request, start, snapshot);
                     let _ = reply.send(result);
                 }
+                Command::Handshake(request, reply) => {
+                    let result = self.handshake(request, snapshot);
+                    let _ = reply.send(result);
+                }
             }
         }
+    }
+
+    fn handshake(
+        &mut self,
+        request: HandshakeRequest,
+        snapshot: &ArcSwap<CompiledSnapshot>,
+    ) -> Result<HandshakeResponse> {
+        let now = Utc::now();
+        let since_rev = request.since_rev;
+        let key = request.client_id.trim().to_ascii_lowercase();
+        let existing = self.clients.get(&key).map(Arc::as_ref);
+        let (manifest, protocol_notes) = request.resolve(existing, self.revision, now)?;
+        storage::put_client(&self.db, &self.owner, &manifest).map_err(internal)?;
+        self.dirty_wal.store(true, Ordering::Release);
+        self.clients
+            .insert(manifest.client_id.clone(), Arc::new(manifest.clone()));
+        let compiled = Arc::new(self.compile());
+        snapshot.store(Arc::clone(&compiled));
+        let query = Recall {
+            client_id: Some(manifest.client_id.clone()),
+            max_chars: usize::MAX,
+            ..Default::default()
+        };
+        let aligned_rule_count = compiled.recall(&query).rules.len();
+        let delta = since_rev.map(|since| compiled.delta_for(&query, since, now));
+        Ok(HandshakeResponse {
+            protocol_version: PROTOCOL_VERSION,
+            protocol_edition: PROTOCOL_EDITION.into(),
+            revision: self.revision,
+            manifest,
+            available_domains: domain_catalog(),
+            aligned_rule_count,
+            delta,
+            protocol_notes,
+        })
     }
 
     fn ingest_group(&mut self, jobs: Vec<Job>, snapshot: &ArcSwap<CompiledSnapshot>) {
@@ -534,18 +686,54 @@ impl Actor {
             } else if let Some(&position) = positions.get(&event.idempotency_key) {
                 Response::Pending(position, true)
             } else {
-                let item = consolidate(
-                    &event,
-                    &self.rules,
-                    &self.index,
-                    &group.staged,
-                    group.revision,
-                    now,
-                );
-                let position = group.events.len();
-                positions.insert(event.idempotency_key.clone(), position);
-                group.add(event, item.rule_id, item.changes, item.conflicts);
-                Response::Pending(position, false)
+                match self.validate_client_write(&event) {
+                    Err(err) => Response::Rejected(err),
+                    Ok(manifest) => {
+                        let mut item = consolidate(
+                            &event,
+                            &self.rules,
+                            &self.index,
+                            &group.staged,
+                            manifest.as_ref(),
+                            group.revision,
+                            now,
+                        );
+                        if let Some(ref m) = manifest
+                            && !item.effective_domains.is_empty()
+                            && event.domains.is_empty()
+                        {
+                            let constrained: Vec<String> = item
+                                .effective_domains
+                                .iter()
+                                .filter(|d| m.can_write_domain(d))
+                                .cloned()
+                                .collect();
+                            if !constrained.is_empty() && constrained != item.effective_domains {
+                                item.effective_domains = constrained.clone();
+                                if let Some(change) = item.changes.last_mut()
+                                    && let Some(after) = &mut change.after
+                                {
+                                    after.domains = constrained;
+                                }
+                                item.alignment_notes.push(format!(
+                                    "Constrained rule domains to client '{}' contract.",
+                                    m.client_id
+                                ));
+                            }
+                        }
+                        let position = group.events.len();
+                        positions.insert(event.idempotency_key.clone(), position);
+                        group.add(
+                            event,
+                            item.rule_id,
+                            item.changes,
+                            item.conflicts,
+                            item.effective_domains,
+                            item.alignment_notes,
+                        );
+                        Response::Pending(position, false)
+                    }
+                }
             };
             response.push(receipt);
             responses.push((start, reply));
@@ -558,6 +746,7 @@ impl Actor {
         for ((start, reply), status) in responses.into_iter().zip(response) {
             let result = match status {
                 Response::Duplicate(receipt) => Ok((receipt, true)),
+                Response::Rejected(error) => Err(error),
                 Response::Pending(index, duplicate) if committed => {
                     Ok((group.events[index].receipt.clone(), duplicate))
                 }
@@ -669,7 +858,7 @@ impl Actor {
             ..Default::default()
         };
         let rule_id = (inverse.len() == 1).then(|| inverse[0].rule_id.clone());
-        group.add(event, rule_id, inverse, Vec::new());
+        group.add(event, rule_id, inverse, Vec::new(), Vec::new(), Vec::new());
         self.commit(&mut group, snapshot).map_err(internal)?;
         let mut receipt = group.events[0].receipt.clone();
         receipt.latency_us = elapsed_us(start);
@@ -721,6 +910,7 @@ impl Actor {
 enum Response {
     Duplicate(Receipt),
     Pending(usize, bool),
+    Rejected(Error),
 }
 
 fn elapsed_us(start: Instant) -> u64 {
@@ -762,6 +952,8 @@ impl Group {
         rule_id: Option<String>,
         changes: Vec<Change>,
         conflicts: Vec<String>,
+        effective_domains: Vec<String>,
+        alignment_notes: Vec<String>,
     ) {
         for change in &changes {
             self.staged
@@ -780,6 +972,8 @@ impl Group {
             event_id: event_id.clone(),
             conflict_notes: conflicts,
             latency_us: 0,
+            effective_domains,
+            alignment_notes,
         };
         self.events.push(RecordedEvent {
             event_id,

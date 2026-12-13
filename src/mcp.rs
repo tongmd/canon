@@ -1,6 +1,7 @@
 use crate::{
     client::Client,
     model::{IngestEvent, Kind, Revert},
+    protocol::{AlignRequest, HandshakeRequest},
     search::Recall,
 };
 use anyhow::{Result, bail};
@@ -13,20 +14,33 @@ pub const PROTOCOL: &str = "2025-03-26";
 
 fn tools() -> Value {
     json!([
-        {"name":"canon_recall","description":"Recall relevant active memories for this task.",
+        {"name":"canon_recall","description":"Recall relevant active memories aligned to the calling client, domains, scopes, and project.",
          "inputSchema":{"type":"object","properties":{
+            "client_id":{"type":"string","description":"Client identifier (e.g. ulemi, betty, rock, shui, codex, antigravity) for manifest-aligned filtering."},
+            "domains":{"type":"array","items":{"type":"string"},"description":"Optional explicit domain filter overriding client manifest defaults."},
             "scopes":{"type":"array","items":{"type":"string"}},"project":{"type":"string"},"query":{"type":"string"},
-            "max_chars":{"type":"integer","minimum":0,"default":12000}}}},
-        {"name":"canon_ingest","description":"Record a durable preference or remove a specific rule with stable retry semantics.",
+            "since_rev":{"type":"integer","minimum":0},"max_chars":{"type":"integer","minimum":0,"default":12000}}}},
+        {"name":"canon_ingest","description":"Record a durable preference or remove a specific rule with domain alignment and stable retry semantics.",
          "inputSchema":{"type":"object","required":["scope","idempotency_key","agent_id"],"properties":{
+            "client_id":{"type":"string"},"domains":{"type":"array","items":{"type":"string"}},
             "scope":{"type":"string"},"text":{"type":"string"},"rule_id":{"type":"string"},"project":{"type":"string"},
             "evidence":{"type":"string"},"idempotency_key":{"type":"string"},"agent_id":{"type":"string"},
             "condition":{"type":"string"},"expires_at":{"type":"string","format":"date-time"},
             "priority":{"type":"integer"},"delete":{"type":"boolean"}}}},
+        {"name":"canon_align","description":"Handshake a client manifest or dry-run a candidate preference against Canon's domain taxonomy, client permissions, and existing rules.",
+         "inputSchema":{"type":"object","properties":{
+            "handshake":{"type":"boolean","description":"Set true to register/update this client's manifest and receive aligned contract + delta."},
+            "client_id":{"type":"string"},"display_name":{"type":"string"},
+            "kind":{"type":"string","enum":["app","personal-agent","coding-agent"]},
+            "app":{"type":"string"},"project":{"type":"string"},
+            "domains":{"type":"array","items":{"type":"string"}},"scopes":{"type":"array","items":{"type":"string"}},
+            "writable_domains":{"type":"array","items":{"type":"string"}},"writable_scopes":{"type":"array","items":{"type":"string"}},
+            "since_rev":{"type":"integer","minimum":0},
+            "scope":{"type":"string"},"text":{"type":"string"},"condition":{"type":"string"}}}},
         {"name":"canon_revert","description":"Write a compensating commit for a prior merge or event.",
          "inputSchema":{"type":"object","properties":{"commit_id":{"type":"string"},"event_id":{"type":"string"},
             "idempotency_key":{"type":"string"},"reason":{"type":"string"}}}},
-        {"name":"canon_status","description":"Read Canon revision, active rule count, agents, and recent conflicts.",
+        {"name":"canon_status","description":"Read Canon protocol version, domain catalog, registered clients, revision, active rule count, agents, and recent conflicts.",
          "inputSchema":{"type":"object","properties":{}}}
     ])
 }
@@ -55,6 +69,25 @@ async fn call(client: &Client, owner: &str, name: &str, mut args: Value) -> Resu
                 .ingest(owner, serde_json::from_value::<IngestEvent>(args)?)
                 .await?;
             Ok(serde_json::to_string(&receipt)?)
+        }
+        "canon_align" => {
+            if args.get("handshake").and_then(Value::as_bool) == Some(true) {
+                let request: HandshakeRequest = serde_json::from_value(args)?;
+                Ok(serde_json::to_string(
+                    &client.handshake(owner, request).await?,
+                )?)
+            } else if args
+                .get("text")
+                .and_then(Value::as_str)
+                .is_some_and(|s| !s.trim().is_empty())
+            {
+                let request: AlignRequest = serde_json::from_value(args)?;
+                Ok(serde_json::to_string(
+                    &client.align(owner, &request).await?,
+                )?)
+            } else {
+                Ok(serde_json::to_string(&client.protocol(owner).await?)?)
+            }
         }
         "canon_revert" => {
             let receipt = client
@@ -109,7 +142,7 @@ async fn dispatch(client: &Client, owner: &str, request: Value) -> Option<Value>
             };
             if !matches!(
                 name,
-                "canon_recall" | "canon_ingest" | "canon_revert" | "canon_status"
+                "canon_recall" | "canon_ingest" | "canon_align" | "canon_revert" | "canon_status"
             ) {
                 return Some(error(id, -32602, "Unknown Canon tool"));
             }

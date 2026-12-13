@@ -69,7 +69,7 @@ pub const SCOPES: &[(&str, &[&str])] = &[
             "写一",
         ],
     ),
-    ("liveui", &["liveui", "ulemi", "guios", "appworld"]),
+    ("liveui", &["liveui", "guios", "appworld"]),
     (
         "life",
         &[
@@ -99,20 +99,44 @@ pub fn scopes(prompt: &str) -> Vec<String> {
         .collect()
 }
 
-fn project(cwd: &str) -> Option<String> {
+fn local_config(cwd: &str) -> (Option<String>, Option<String>) {
     let cwd = Path::new(cwd);
-    cwd.ancestors()
+    for path in cwd
+        .ancestors()
         .flat_map(|dir| [dir.join(".canon.json"), dir.join(".recallos.json")])
-        .find_map(|path| {
-            let config = serde_json::from_slice::<Value>(&std::fs::read(path).ok()?).ok()?;
-            config
-                .get("project")
-                .and_then(Value::as_str)
-                .or_else(|| config.pointer("/project/id").and_then(Value::as_str))
-                .or_else(|| config.pointer("/project/name").and_then(Value::as_str))
-                .filter(|name| !name.trim().is_empty())
-                .map(str::to_owned)
-        })
+    {
+        let Ok(bytes) = std::fs::read(path) else {
+            continue;
+        };
+        let Ok(config) = serde_json::from_slice::<Value>(&bytes) else {
+            continue;
+        };
+        let project = config
+            .get("project")
+            .and_then(Value::as_str)
+            .or_else(|| config.pointer("/project/id").and_then(Value::as_str))
+            .or_else(|| config.pointer("/project/name").and_then(Value::as_str))
+            .filter(|name| !name.trim().is_empty())
+            .map(str::to_owned);
+        let client_id = config
+            .get("client_id")
+            .and_then(Value::as_str)
+            .filter(|name| !name.trim().is_empty())
+            .map(str::to_owned);
+        if project.is_some() || client_id.is_some() {
+            return (project, client_id);
+        }
+    }
+    (None, None)
+}
+
+fn default_client_id(format: Format) -> &'static str {
+    match format {
+        Format::Antigravity => "antigravity",
+        Format::Claude => "claude",
+        Format::Codex => "codex",
+        Format::Opencode => "opencode",
+    }
 }
 
 pub async fn output(format: Format, access: &Access, input: Value) -> Result<Value> {
@@ -126,6 +150,14 @@ pub async fn output(format: Format, access: &Access, input: Value) -> Result<Val
         .get("cwd")
         .and_then(Value::as_str)
         .filter(|path| !path.is_empty());
+    let (project, configured_client) = cwd.map(local_config).unwrap_or((None, None));
+    let client_id = input
+        .get("client_id")
+        .and_then(Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+        .map(str::to_owned)
+        .or(configured_client)
+        .or_else(|| Some(default_client_id(format).into()));
     let mut scopes = scopes(prompt);
     // A general prompt should receive globally applicable memories.
     if scopes.is_empty() {
@@ -133,7 +165,8 @@ pub async fn output(format: Format, access: &Access, input: Value) -> Result<Val
     }
     let request = Recall {
         scopes,
-        project: cwd.and_then(project),
+        project,
+        client_id,
         query: prompt.into(),
         ..Default::default()
     };

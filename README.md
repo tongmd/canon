@@ -111,15 +111,18 @@ Hooks infer scopes from both English and Chinese prompts, walk parent directorie
 | Route | Purpose |
 | --- | --- |
 | `GET /`, `GET /health` | Embedded Personal Dashboard and live health/metrics |
-| `POST /v1/events`, `POST /v1/events/batch` | Ingest single or batched idempotent events |
-| `GET /v1/memory` | Lock-free scoped recall (`owner`, `scopes`, `project`, `query`, `max_chars`) |
-| `GET /v1/rules`, `DELETE /v1/rules/{rule_id}` | List rules and soft-delete a rule |
+| `GET /v1/protocol`, `GET /v1/clients` | Self-describing protocol version, canonical domain catalog, and registered client manifests |
+| `POST /v1/handshake`, `PUT /v1/clients/{id}/manifest` | Negotiate a client's domain/scope alignment contract (`ulemi`, `betty`, `rock`, `shui`, `codex`, `antigravity`, ...) and fetch delta since `since_rev` |
+| `POST /v1/align`, `GET /v1/sync` | Dry-run rule domain classification & write-boundary checks; lock-free client-aligned delta sync |
+| `POST /v1/events`, `POST /v1/events/batch` | Ingest single or batched idempotent events with domain alignment and manifest write guardrails |
+| `GET /v1/memory` | Lock-free domain- and client-aligned recall (`owner`, `client_id`, `domains`, `scopes`, `project`, `since_rev`, `query`, `max_chars`) |
+| `GET /v1/rules`, `DELETE /v1/rules/{rule_id}` | List rules (with effective `domains`) and soft-delete a rule |
 | `GET /v1/merges`, `POST /v1/revert` | Audit merge commits and emit compensating revert commits |
 | `GET /v1/agents`, `GET /v1/export` | Connected agent telemetry and full JSON / Markdown export |
 | `POST /v1/memory` | Legacy RecallOS compatible RPC (`snapshot`/`recall`/`apply`/`revert`/`history`) |
 | `POST /mcp` | Stateless Streamable HTTP MCP (`2025-03-26`, optional `?owner=...`) |
 
-Run `canon mcp --url http://127.0.0.1:19510` (proxy) or `canon mcp --db ~/.canon/canon.db` (direct) for Stdio MCP. Both transports expose `canon_recall`, `canon_ingest`, `canon_revert`, and `canon_status`.
+Run `canon mcp --url http://127.0.0.1:19510` (proxy) or `canon mcp --db ~/.canon/canon.db` (direct) for Stdio MCP. Both transports expose `canon_recall`, `canon_ingest`, `canon_align`, `canon_revert`, and `canon_status`.
 
 ## Migrating from RecallOS
 

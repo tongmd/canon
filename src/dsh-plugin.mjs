@@ -14,7 +14,7 @@ export function apply(ctx, config = {}) {
       try {
         const raw = execFileSync(
           command,
-          ['recall', ...baseArgs, '--scopes', 'coding,research,writing', '--json'],
+          ['recall', ...baseArgs, '--client-id', 'dsh', '--scopes', 'coding,research,writing', '--json'],
           { encoding: 'utf8', timeout: 5000, maxBuffer: 200000 },
         );
         const snapshot = JSON.parse(raw);

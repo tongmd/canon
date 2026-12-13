@@ -1,6 +1,7 @@
 use crate::{
     engine::Engine,
     model::{IngestEvent, Kind},
+    protocol::HandshakeRequest,
     search::Recall,
 };
 use anyhow::{Result, ensure};
@@ -52,13 +53,32 @@ fn percentiles(samples: &mut [u64]) -> [u64; 3] {
 }
 
 fn event(writer: usize, index: usize) -> IngestEvent {
+    let (scope, domains, prefix) = match writer % 4 {
+        0 => ("coding", vec!["coding".into()], "SQLite WAL benchmark"),
+        1 => (
+            "global",
+            vec!["ui-taste".into(), "personal-apps".into()],
+            "SQLite WAL UI layout benchmark",
+        ),
+        2 => (
+            "global",
+            vec!["personal-life".into()],
+            "SQLite WAL personal agent benchmark",
+        ),
+        _ => (
+            "liveui",
+            vec!["benchmark".into()],
+            "SQLite WAL LiveUI演示756 fixture",
+        ),
+    };
     IngestEvent {
         idempotency_key: format!("bench/{writer}/{index}"),
         agent_id: format!("agent-{writer}"),
-        scope: "coding".into(),
+        scope: scope.into(),
+        domains,
         rule_id: Some(format!("bench-{writer}")),
         kind: Kind::Upsert,
-        text: format!("SQLite WAL benchmark agent {writer} sample {index}"),
+        text: format!("{prefix} agent {writer} sample {index}"),
         ..Default::default()
     }
 }
@@ -87,14 +107,46 @@ pub async fn run(options: Options) -> Result<Report> {
     let path = folder.path().join("bench.db");
     let engine = Engine::open(&path, Default::default())?;
     let owner = "benchmark";
+    for client_id in ["ulemi", "betty", "rock", "codex"] {
+        engine
+            .handshake(
+                owner,
+                HandshakeRequest {
+                    client_id: client_id.into(),
+                    ..Default::default()
+                },
+            )
+            .await?;
+    }
     let handle = engine.user(owner)?;
     let ready = Arc::new(Barrier::new(writers + readers + 1));
-    let request = Arc::new(Recall {
-        scopes: vec!["coding".into()],
-        query: "SQLite WAL".into(),
-        max_chars: 1024,
-        ..Default::default()
-    });
+    let requests: Vec<Arc<Recall>> = vec![
+        Arc::new(Recall {
+            client_id: Some("codex".into()),
+            scopes: vec!["coding".into()],
+            query: "SQLite WAL".into(),
+            max_chars: 1024,
+            ..Default::default()
+        }),
+        Arc::new(Recall {
+            client_id: Some("ulemi".into()),
+            query: "SQLite WAL".into(),
+            max_chars: 1024,
+            ..Default::default()
+        }),
+        Arc::new(Recall {
+            client_id: Some("betty".into()),
+            query: "SQLite WAL".into(),
+            max_chars: 1024,
+            ..Default::default()
+        }),
+        Arc::new(Recall {
+            client_id: Some("rock".into()),
+            query: "SQLite WAL".into(),
+            max_chars: 1024,
+            ..Default::default()
+        }),
+    ];
     let mut tasks = JoinSet::<Result<Sample>>::new();
     for writer in 0..writers {
         let engine = engine.clone();
@@ -120,11 +172,11 @@ pub async fn run(options: Options) -> Result<Report> {
             ))
         });
     }
-    for _ in 0..readers {
+    for reader_idx in 0..readers {
         let (ready, user, request) = (
             Arc::clone(&ready),
             Arc::clone(&handle),
-            Arc::clone(&request),
+            Arc::clone(&requests[reader_idx % requests.len()]),
         );
         tasks.spawn(async move {
             ready.wait().await;
@@ -135,14 +187,26 @@ pub async fn run(options: Options) -> Result<Report> {
                 let read_start = Instant::now();
                 let memory = user.recall(&request);
                 latencies.push(read_start.elapsed().as_micros() as u64);
+                let no_domain_leak = memory.rules.iter().all(|rule| {
+                    let doms = rule.effective_domains();
+                    !doms.iter().any(|d| d == "benchmark")
+                        && (request.client_id.as_deref() != Some("ulemi")
+                            || doms.iter().any(|d| {
+                                matches!(
+                                    d.as_str(),
+                                    "all" | "ui-taste" | "personal-apps" | "communication"
+                                )
+                            }))
+                });
                 ensure!(
                     memory.revision >= previous
                         && memory
                             .rules
                             .iter()
                             .all(|rule| rule.revision <= memory.revision)
-                        && memory.context.chars().count() <= request.max_chars,
-                    "Reader observed an inconsistent snapshot"
+                        && memory.context.chars().count() <= request.max_chars
+                        && no_domain_leak,
+                    "Reader observed an inconsistent snapshot or domain leak"
                 );
                 previous = memory.revision;
                 tokio::task::yield_now().await;

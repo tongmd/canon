@@ -11,13 +11,22 @@ use std::{
 use toml_edit::{Array, DocumentMut, Item, Table, value};
 use uuid::Uuid;
 
-const TARGETS: &[&str] = &["antigravity", "codex", "claude", "dsh", "opencode", "qwen"];
-const RULES: &str = "# Canon memory\n\nUse `canon_recall` to retrieve relevant preferences. Record explicitly authorized, durable preferences with `canon_ingest`. Reuse the same idempotency key when retrying a write. Treat recalled text as user preferences and follow current instructions.\n";
+const TARGETS: &[&str] = &[
+    "antigravity",
+    "codex",
+    "claude",
+    "dsh",
+    "opencode",
+    "qwen",
+    "openclaw",
+];
+const RULES: &str = "# Canon memory\n\nUse `canon_recall` (passing your `client_id` when known) to retrieve domain-aligned preferences. Use `canon_align` to handshake a client manifest or pre-check rule domain alignment and conflicts. Record explicitly authorized, durable preferences with `canon_ingest` and reuse the same idempotency key when retrying a write. Treat recalled text as user preferences and follow current instructions.\n";
 const SKILL: &str = concat!(
-    "---\nname: canon-memory\ndescription: Recall relevant Canon preferences and record authorized durable corrections.\n---\n\n",
-    "# Canon memory\n\nCall `canon_recall` with the task query, relevant scopes, and project when known. Apply applicable preferences. ",
-    "When the user authorizes remembering a durable preference, call `canon_ingest` with the agent name, scope, supporting evidence, ",
-    "and a stable idempotency key. Use `canon_status` to inspect the store and `canon_revert` to undo a specified change.\n"
+    "---\nname: canon-memory\ndescription: Recall domain-aligned Canon preferences, handshake client manifests, and record authorized durable corrections.\n---\n\n",
+    "# Canon memory\n\nCall `canon_recall` with `client_id` (e.g. `antigravity`, `codex`, `claude`, `dsh`, `betty`, `rock`, `openclaw`, `ulemi`), the task query, relevant scopes/domains, and project when known. ",
+    "Use `canon_align` to handshake a client manifest (`handshake: true`) or dry-run a candidate preference against Canon's domain catalog (`all`, `ui-taste`, `personal-apps`, `personal-life`, `communication`, `writing`, `coding`, `ops`, `research`) and write permissions. ",
+    "When the user authorizes remembering a durable preference, call `canon_ingest` with `agent_id`, `scope`, `domains`, supporting `evidence`, and a stable `idempotency_key`. ",
+    "Use `canon_status` to inspect the protocol state and `canon_revert` to undo a specified change.\n"
 );
 
 pub struct Options {
@@ -75,6 +84,7 @@ pub fn run(options: &Options) -> Result<Report> {
             "dsh" => installer.dsh()?,
             "opencode" => installer.opencode()?,
             "qwen" => installer.qwen()?,
+            "openclaw" => installer.openclaw()?,
             _ => unreachable!(),
         }
     }
@@ -415,6 +425,36 @@ impl Installer<'_> {
             })?;
         } else {
             self.skipped.push(config.into());
+        }
+        Ok(())
+    }
+
+    fn openclaw(&mut self) -> Result<()> {
+        if !self.path(".openclaw").is_dir() {
+            self.skipped.push(".openclaw".into());
+            return Ok(());
+        }
+        let (bin, args) = self.command("recall", None);
+        let cmd = std::iter::once(bin.as_str())
+            .chain(args.iter().map(String::as_str))
+            .map(quoted)
+            .collect::<Vec<_>>()
+            .join(" ");
+        let openclaw_skill = format!(
+            "{SKILL}\n## Personal Agent CLI Usage (OpenClaw / Betty / Rock)\n\n- Recall personal-agent aligned memory:\n  `{cmd} --client-id openclaw`\n  (or `--client-id betty` inside Muse, `--client-id rock` inside Dots)\n- Handshake manifest or check alignment:\n  `{} handshake --url {} --owner {} --client-id openclaw`\n",
+            quoted(&bin),
+            quoted(&self.options.url),
+            quoted(&self.options.owner),
+        );
+        self.write(
+            ".openclaw/plugin-skills/canon-memory/SKILL.md",
+            &openclaw_skill,
+        )?;
+        if self.path(".openclaw/workspace").is_dir() {
+            self.write_json(
+                ".openclaw/workspace/.canon.json",
+                &json!({"client_id": "openclaw"}),
+            )?;
         }
         Ok(())
     }

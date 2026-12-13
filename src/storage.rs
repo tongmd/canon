@@ -1,4 +1,7 @@
-use crate::model::{MergeCommit, RecordedEvent, Rule};
+use crate::{
+    model::{MergeCommit, RecordedEvent, Rule},
+    protocol::ClientManifest,
+};
 use anyhow::{Context, Result};
 use rusqlite::{Connection, OpenFlags, Transaction, params};
 use serde::de::DeserializeOwned;
@@ -54,6 +57,10 @@ pub fn initialize(db: &Connection) -> Result<()> {
              ordinal INTEGER NOT NULL, agent_id TEXT NOT NULL, data TEXT NOT NULL,
              PRIMARY KEY(owner,revision,ordinal), UNIQUE(owner,idempotency_key), UNIQUE(owner,event_id),
              FOREIGN KEY(owner,revision) REFERENCES merge_commits(owner,revision)
+         ) WITHOUT ROWID;
+         CREATE TABLE IF NOT EXISTS clients (
+             owner TEXT NOT NULL, client_id TEXT NOT NULL, data TEXT NOT NULL,
+             PRIMARY KEY(owner, client_id)
          ) WITHOUT ROWID;",
     )?;
     Ok(())
@@ -122,7 +129,11 @@ pub fn reader(path: &Path) -> Result<Connection> {
 }
 
 pub fn owners(db: &Connection) -> Result<Vec<(String, u64)>> {
-    let mut stmt = db.prepare("SELECT owner,revision FROM owners")?;
+    let mut stmt = db.prepare(
+        "SELECT owner, revision FROM owners
+         UNION
+         SELECT DISTINCT owner, 0 FROM clients WHERE owner NOT IN (SELECT owner FROM owners)",
+    )?;
     Ok(stmt
         .query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?
         .collect::<rusqlite::Result<_>>()?)
@@ -146,6 +157,28 @@ pub fn rules(db: &Connection, owner: &str) -> Result<HashMap<String, Arc<Rule>>>
             .map(|rule| (rule.id.clone(), Arc::new(rule)))
             .collect(),
     )
+}
+
+pub fn clients(db: &Connection, owner: &str) -> Result<HashMap<String, Arc<ClientManifest>>> {
+    Ok(
+        list::<ClientManifest>(db, "SELECT data FROM clients WHERE owner=?1", [owner])?
+            .into_iter()
+            .map(|manifest| (manifest.client_id.clone(), Arc::new(manifest)))
+            .collect(),
+    )
+}
+
+pub fn put_client(db: &Connection, owner: &str, manifest: &ClientManifest) -> Result<()> {
+    db.prepare_cached(
+        "INSERT INTO clients VALUES(?1,?2,?3)
+         ON CONFLICT(owner,client_id) DO UPDATE SET data=excluded.data",
+    )?
+    .execute(params![
+        owner,
+        manifest.client_id,
+        serde_json::to_string(manifest)?
+    ])?;
+    Ok(())
 }
 
 pub fn put_rule(

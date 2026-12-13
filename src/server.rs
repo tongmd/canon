@@ -2,6 +2,10 @@ use crate::{
     engine::Engine,
     mcp,
     model::{Error, IngestEvent, Kind, Result, Revert, Rule, global, hash},
+    protocol::{
+        AlignRequest, AlignResult, HandshakeRequest, HandshakeResponse, PROTOCOL_EDITION,
+        PROTOCOL_VERSION, ProtocolDescriptor, preset_manifests,
+    },
     search::{DEFAULT_MAX_CHARS, Recall},
 };
 use axum::{
@@ -54,6 +58,15 @@ pub fn router(engine: Engine, default_owner: String, token: Option<String>) -> R
         started: Instant::now(),
     };
     let api = Router::new()
+        .route("/v1/protocol", get(protocol_info))
+        .route("/v1/handshake", post(handshake))
+        .route("/v1/clients", get(clients))
+        .route(
+            "/v1/clients/{client_id}/manifest",
+            get(client_manifest).put(put_client_manifest),
+        )
+        .route("/v1/align", post(align_rule))
+        .route("/v1/sync", get(sync_delta))
         .route("/v1/events", post(ingest))
         .route("/v1/events/batch", post(batch))
         .route("/v1/memory", get(recall).post(legacy))
@@ -166,6 +179,9 @@ impl App {
 struct Params {
     owner: Option<String>,
     scopes: Option<String>,
+    domains: Option<String>,
+    client_id: Option<String>,
+    since_rev: Option<u64>,
     project: Option<String>,
     query: Option<String>,
     max_chars: Option<usize>,
@@ -178,8 +194,146 @@ struct Params {
 async fn health(State(app): State<App>) -> Json<Value> {
     Json(
         json!({"status":"ok","service":"canon","version":env!("CARGO_PKG_VERSION"),
+        "protocol_version":PROTOCOL_VERSION,"protocol_edition":PROTOCOL_EDITION,
         "owners":app.engine.owner_count(),"uptime_ms":app.started.elapsed().as_millis()}),
     )
+}
+
+async fn protocol_info(
+    State(app): State<App>,
+    Query(params): Query<Params>,
+) -> Result<Json<ProtocolDescriptor>> {
+    Ok(Json(app.engine.protocol(app.owner(&params.owner))?))
+}
+
+#[derive(Deserialize)]
+struct HandshakeBody {
+    owner: Option<String>,
+    #[serde(flatten)]
+    request: HandshakeRequest,
+}
+
+async fn handshake(
+    State(app): State<App>,
+    Query(params): Query<Params>,
+    Json(body): Json<HandshakeBody>,
+) -> Result<Json<HandshakeResponse>> {
+    let owner_opt = body.owner.or(params.owner);
+    Ok(Json(
+        app.engine
+            .handshake(app.owner(&owner_opt), body.request)
+            .await?,
+    ))
+}
+
+#[derive(Default, Deserialize)]
+struct ManifestBody {
+    owner: Option<String>,
+    display_name: Option<String>,
+    kind: Option<crate::protocol::ClientKind>,
+    app: Option<String>,
+    project: Option<String>,
+    domains: Option<Vec<String>>,
+    scopes: Option<Vec<String>>,
+    writable_domains: Option<Vec<String>>,
+    writable_scopes: Option<Vec<String>>,
+    protocol_version: Option<u32>,
+    since_rev: Option<u64>,
+    capabilities: Option<Vec<String>>,
+}
+
+async fn put_client_manifest(
+    State(app): State<App>,
+    Path(client_id): Path<String>,
+    Query(params): Query<Params>,
+    Json(body): Json<ManifestBody>,
+) -> Result<Json<HandshakeResponse>> {
+    let owner_opt = body.owner.or(params.owner);
+    let request = HandshakeRequest {
+        client_id,
+        display_name: body.display_name,
+        kind: body.kind,
+        app: body.app,
+        project: body.project,
+        domains: body.domains,
+        scopes: body.scopes,
+        writable_domains: body.writable_domains,
+        writable_scopes: body.writable_scopes,
+        protocol_version: body.protocol_version,
+        since_rev: body.since_rev,
+        capabilities: body.capabilities,
+    };
+    Ok(Json(
+        app.engine.handshake(app.owner(&owner_opt), request).await?,
+    ))
+}
+
+async fn client_manifest(
+    State(app): State<App>,
+    Path(client_id): Path<String>,
+    Query(params): Query<Params>,
+) -> Result<Json<Value>> {
+    let snapshot = app.engine.snapshot(app.owner(&params.owner))?;
+    let registered = snapshot
+        .clients
+        .contains_key(&client_id.to_ascii_lowercase());
+    let manifest = snapshot
+        .resolve_client(&client_id)
+        .ok_or_else(|| Error::Missing(format!("Client '{client_id}' is not registered")))?;
+    Ok(Json(json!({
+        "revision": snapshot.revision,
+        "registered": registered,
+        "manifest": manifest
+    })))
+}
+
+async fn clients(State(app): State<App>, Query(params): Query<Params>) -> Result<Json<Value>> {
+    let snapshot = app.engine.snapshot(app.owner(&params.owner))?;
+    let registered: Vec<_> = snapshot.clients.values().map(|c| (**c).clone()).collect();
+    let presets = preset_manifests();
+    Ok(Json(json!({
+        "revision": snapshot.revision,
+        "protocol_version": PROTOCOL_VERSION,
+        "registered": registered,
+        "presets": presets
+    })))
+}
+
+#[derive(Deserialize)]
+struct AlignBody {
+    owner: Option<String>,
+    #[serde(flatten)]
+    request: AlignRequest,
+}
+
+async fn align_rule(
+    State(app): State<App>,
+    Query(params): Query<Params>,
+    Json(body): Json<AlignBody>,
+) -> Result<Json<AlignResult>> {
+    let owner_opt = body.owner.or(params.owner);
+    Ok(Json(
+        app.engine.align(app.owner(&owner_opt), &body.request)?,
+    ))
+}
+
+async fn sync_delta(State(app): State<App>, Query(params): Query<Params>) -> Result<Json<Value>> {
+    let owner = app.owner(&params.owner);
+    let snapshot = app.engine.snapshot(owner)?;
+    let since = params.since_rev.unwrap_or(0);
+    let request = recall_from_params(&params);
+    let delta = snapshot.delta_for(&request, since, Utc::now());
+    let manifest = request
+        .client_id
+        .as_deref()
+        .and_then(|id| snapshot.resolve_client(id));
+    Ok(Json(json!({
+        "protocol_version": PROTOCOL_VERSION,
+        "revision": snapshot.revision,
+        "client_id": manifest.as_ref().map(|m| &m.client_id).or(request.client_id.as_ref()),
+        "manifest_revision": manifest.as_ref().map(|m| m.manifest_revision),
+        "delta": delta
+    })))
 }
 
 #[derive(Deserialize)]
@@ -230,37 +384,67 @@ async fn batch(
     ))
 }
 
+fn split_csv(raw: Option<&str>) -> Vec<String> {
+    raw.unwrap_or_default()
+        .split(',')
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(str::to_owned)
+        .collect()
+}
+
+fn recall_from_params(params: &Params) -> Recall {
+    Recall {
+        scopes: split_csv(params.scopes.as_deref()),
+        domains: split_csv(params.domains.as_deref()),
+        client_id: params.client_id.clone(),
+        since_rev: params.since_rev,
+        project: params.project.clone(),
+        query: params.query.clone().unwrap_or_default(),
+        max_chars: params.max_chars.unwrap_or(DEFAULT_MAX_CHARS),
+    }
+}
+
 async fn recall(
     State(app): State<App>,
     Query(params): Query<Params>,
 ) -> Result<Json<crate::search::Memory>> {
-    let request = Recall {
-        scopes: params
-            .scopes
-            .as_deref()
-            .unwrap_or_default()
-            .split(',')
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_owned)
-            .collect(),
-        project: params.project,
-        query: params.query.unwrap_or_default(),
-        max_chars: params.max_chars.unwrap_or(DEFAULT_MAX_CHARS),
-    };
+    let request = recall_from_params(&params);
     Ok(Json(app.engine.recall(app.owner(&params.owner), &request)?))
 }
 
 async fn rules(State(app): State<App>, Query(params): Query<Params>) -> Result<Json<Value>> {
     let snapshot = app.engine.snapshot(app.owner(&params.owner))?;
     let now = Utc::now();
+    let domain_filter = split_csv(params.domains.as_deref());
     let rules: Vec<_> = snapshot
         .rules
         .iter()
         .filter(|r| params.include_inactive == Some(true) || r.is_active(now))
+        .filter(|r| {
+            if domain_filter.is_empty() {
+                true
+            } else {
+                let effective = r.effective_domains();
+                effective
+                    .iter()
+                    .any(|d| d == "all" || domain_filter.contains(d))
+            }
+        })
+        .map(|r| {
+            let mut val = serde_json::to_value(r.as_ref()).unwrap_or_default();
+            if let Some(obj) = val.as_object_mut()
+                && obj
+                    .get("domains")
+                    .is_none_or(|v| v.as_array().is_some_and(Vec::is_empty))
+            {
+                obj.insert("domains".into(), json!(r.effective_domains()));
+            }
+            val
+        })
         .collect();
     Ok(Json(
-        json!({"owner":app.owner(&params.owner),"revision":snapshot.revision,"rules":rules}),
+        json!({"owner":app.owner(&params.owner),"revision":snapshot.revision,"protocol_version":PROTOCOL_VERSION,"rules":rules}),
     ))
 }
 
@@ -554,6 +738,8 @@ async fn legacy(State(app): State<App>, Json(body): Json<Legacy>) -> Result<Json
                         attributes: payload.attributes,
                         priority: exact.map_or(0, |rule| rule.priority),
                         active: Some(true),
+                        client_id: None,
+                        domains: Vec::new(),
                     },
                 )
                 .await?;
