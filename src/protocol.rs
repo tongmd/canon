@@ -288,6 +288,44 @@ pub fn preset_manifests() -> Vec<ClientManifest> {
             capabilities: capabilities.clone(),
         },
         ClientManifest {
+            client_id: "biubiu".into(),
+            display_name: "Biubiu (Personal Agent in 小豆)".into(),
+            kind: ClientKind::PersonalAgent,
+            app: Some("小豆".into()),
+            project: Some("xiaodou".into()),
+            domains: vec![
+                "all".into(),
+                "communication".into(),
+                "personal-life".into(),
+                "writing".into(),
+            ],
+            scopes: vec![
+                "biubiu".into(),
+                "life".into(),
+                "project".into(),
+                "writing".into(),
+                "xiaodou".into(),
+            ],
+            writable_domains: vec![
+                "communication".into(),
+                "personal-life".into(),
+                "writing".into(),
+            ],
+            writable_scopes: vec![
+                "biubiu".into(),
+                "global".into(),
+                "life".into(),
+                "project".into(),
+                "writing".into(),
+                "xiaodou".into(),
+            ],
+            protocol_version: PROTOCOL_VERSION,
+            manifest_revision: 1,
+            updated_at: now,
+            last_seen_revision: 0,
+            capabilities: capabilities.clone(),
+        },
+        ClientManifest {
             client_id: "rock".into(),
             display_name: "Rock (Personal Agent in Dots)".into(),
             kind: ClientKind::PersonalAgent,
@@ -462,6 +500,7 @@ pub fn preset_manifest(client_id: &str) -> Option<ClientManifest> {
     let key = client_id.trim().to_ascii_lowercase();
     let normalized = match key.as_str() {
         "muse" => "betty",
+        "xiaodou" | "小豆" => "biubiu",
         "dots" | "rock-web" => "rock",
         "agy" | "gemini" | "antigravity-main" | "antigravity-gemini" => "antigravity",
         other => other,
