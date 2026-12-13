@@ -32,15 +32,14 @@ When 20+ coding agents, personal assistants (Muse/Betty, Xiaodou/Biubiu, Dots/Ro
 
 ## Install via npm or Agent Skill (Zero Rust Build Needed)
 
-### 1. Universal Agent Skill (`SKILL.md`)
+### 1. Universal Agent Skill &amp; Plugin (`SKILL.md`)
 
-```sh
-# Install via Vercel / Agent Skills CLI (Claude Code, Codex, Cursor, Antigravity, Windsurf, OpenCode)
-npx skills add tongmd/canon
-
-# Install via ClawHub (OpenClaw)
-clawhub install canon-memory
-```
+| Distribution | Command |
+| --- | --- |
+| **Agent Skills CLI** (Claude Code, Codex, Cursor, Antigravity, OpenCode, Windsurf) | `npx skills add tongmd/canon` |
+| **Claude Code Plugin Marketplace** | `/plugin marketplace add tongmd/canon` then `/plugin install canon-memory@tongmd-canon` |
+| **ClawHub** (OpenClaw) | `clawhub install canon-memory` |
+| **npm CLI / MCP / SDK** | `npx -y canon-memory install --targets all` |
 
 The canonical skill specification lives at [`skills/canon-memory/SKILL.md`](skills/canon-memory/SKILL.md).
 

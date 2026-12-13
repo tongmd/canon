@@ -1,0 +1,13 @@
+{
+  "name": "tongmd-canon",
+  "owner": { "name": "Tong Zhang" },
+  "metadata": { "description": "Canon high-concurrency personal memory hub & domain-alignment tools" },
+  "plugins": [
+    {
+      "name": "canon-memory",
+      "source": "./",
+      "version": "0.2.0",
+      "description": "High-concurrency personal memory hub with Protocol v2 domain alignment"
+    }
+  ]
+}
