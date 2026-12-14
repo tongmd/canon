@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#0b0f17">
-<meta name="description" content="Canon: open-source personal memory hub for AI agents and apps. Single-writer group commits in Rust, lock-free recall, Protocol v2 domain alignment, npm SDK, MCP, and universal agent skill.">
+<meta name="description" content="Canon: open-source personal memory hub for AI agents and apps. Single-writer group commits in Rust, lock-free recall, client domain alignment, npm SDK, MCP, and universal agent skill.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://canon.stonezhang.com/">
 <meta property="og:title" content="Canon — Personal Memory Hub for AI Agents">
-<meta property="og:description" content="Open-source Rust memory engine with lock-free microsecond recall, Protocol v2 domain alignment, zero-dependency npm CLI & MCP, ClawHub skill, and interactive sandbox.">
+<meta property="og:description" content="Open-source Rust memory engine with lock-free microsecond recall, client domain alignment, zero-dependency npm CLI & MCP, ClawHub skill, and interactive sandbox.">
 <meta property="og:image" content="https://canon.stonezhang.com/canon-banner.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Canon — Personal Memory Hub for AI Agents">
@@ -137,10 +137,10 @@ const translations = {
   agentsDesc:"Install Canon via npm, ClawHub, Agent Skills, Claude Marketplace, or MCP.",
   historyDesc:"Inspect revisions, export snapshots, and stress-test 32 concurrent writers.",
   owner:"Owner",sandbox:"Sandbox",connecting:"Connecting",live:"Live workspace",demo:"Product Sandbox",offline:"Connection needed",
-  heroBadge:"Open-Source Rust Memory Engine",heroSub:"Protocol v2 Domain Alignment",
+  heroBadge:"Open-Source Rust Memory Engine",heroSub:"Client Domain Alignment",
   heroTitle:"One authoritative memory hub for every AI agent and app.",
   heroDesc:"Single-writer WAL group commits in Rust, lock-free microsecond recall (405k ops/s), and negotiated domain manifests so coding agents, personal assistants, and web apps share durable preferences without lock storms or context pollution.",
-  ctaGithub:"GitHub",ctaNpm:"npm Package",ctaClawhub:"ClawHub Skill",ctaReleases:"Prebuilt Binaries",
+  ctaGithub:"GitHub",ctaNpm:"npm Package",ctaClawhub:"ClawHub Skill",ctaReleases:"Prebuilt Binaries",pillReleases:"Releases",
   installNpm:"npm CLI & MCP",installSkills:"Agent Skills",installClawhub:"ClawHub",installPlugin:"Claude Marketplace",installServer:"Rust Server",
   installHint:"Zero Rust build needed: Node.js >= 18.18 or prebuilt macOS, Linux, and Windows binaries.",
   sandboxNote:"Interactive browser sandbox below: create rules, inspect merges, or fire 32 concurrent agents locally in your browser.",
@@ -156,7 +156,7 @@ const translations = {
   expiry:"Expires locally at",close:"Close",cancel:"Cancel",save:"Save memory",saved:"Memory saved",deleted:"Memory deleted",revertDone:"Compensating commit saved",
   deletePrompt:"Delete this memory?",revertPrompt:"Revert this change?",connection:"Connection",token:"Bearer token",connect:"Connect",
   auth:"Enter the server bearer token to open this workspace.",unavailable:"Canon could not refresh this workspace.",loading:"Loading workspace…",inactive:"Inactive",
-  npmDesc:"Zero-dependency CLI, Protocol v2 Stdio MCP bridge, and multi-agent installer on npm.",
+  npmDesc:"Zero-dependency CLI, Stdio MCP bridge, and multi-agent installer on npm.",
   openclawDesc:"Official canon-memory skill on ClawHub for OpenClaw personal assistants.",
   skillsDesc:"Universal SKILL.md installer for Claude Code, Codex, Cursor, Antigravity, and Windsurf.",
   claudeDesc:"Install from Claude Code Plugin Marketplace or wire Stdio / HTTP MCP in one command.",
@@ -173,10 +173,10 @@ const translations = {
   agentsDesc:"通过 npm、ClawHub、Agent Skills、Claude 插件市场或 MCP 一键接入 Canon。",
   historyDesc:"查看修订历史、导出快照，并在浏览器内实测 32 智能体并发写入。",
   owner:"所有者",sandbox:"演示沙盒",connecting:"正在连接",live:"实时工作区",demo:"产品互动沙盒",offline:"待连接",
-  heroBadge:"开源 Rust 高并发记忆引擎",heroSub:"Protocol v2 领域对齐协议",
+  heroBadge:"开源 Rust 高并发记忆引擎",heroSub:"客户端领域对齐",
   heroTitle:"面向所有 AI 智能体与个人应用的统一记忆中枢",
   heroDesc:"采用 Rust 单写者 WAL 批量组提交、无锁微秒级召回（40.5 万次读/秒）与客户端领域清单握手，让编程智能体、个人助手与 Web 应用零锁竞争共享记忆，拒绝跨领域上下文污染。",
-  ctaGithub:"GitHub 仓库",ctaNpm:"npm 软件包",ctaClawhub:"ClawHub 技能",ctaReleases:"预编译二进制",
+  ctaGithub:"GitHub 仓库",ctaNpm:"npm 软件包",ctaClawhub:"ClawHub 技能",ctaReleases:"预编译二进制",pillReleases:"发行版",
   installNpm:"npm CLI 与 MCP",installSkills:"Agent Skills",installClawhub:"ClawHub",installPlugin:"Claude 插件市场",installServer:"启动本地引擎",
   installHint:"无需本地编译 Rust：支持 Node.js >= 18.18 一键运行，或自动下载 macOS / Linux / Windows 原生二进制。",
   sandboxNote:"下方为浏览器本地互动沙盒（零个人账户数据）：可直接新建规则、审计合并提交，或并发启动 32 个智能体测试。",
@@ -192,7 +192,7 @@ const translations = {
   expiry:"过期时间（本地）",close:"关闭",cancel:"取消",save:"保存记忆",saved:"记忆已保存",deleted:"记忆已删除",revertDone:"已写入补偿撤销提交",
   deletePrompt:"删除这条记忆？",revertPrompt:"撤销这次变更？",connection:"连接工作区",token:"Bearer 令牌",connect:"连接",
   auth:"输入服务端 Bearer 令牌以打开实时工作区。",unavailable:"无法刷新 Canon 工作区。",loading:"正在加载工作区…",inactive:"未启用",
-  npmDesc:"发布于 npm 的零依赖 CLI、Protocol v2 Stdio MCP 桥接与多智能体一键安装器。",
+  npmDesc:"发布于 npm 的零依赖 CLI、Stdio MCP 桥接与多智能体一键安装器。",
   openclawDesc:"发布于 ClawHub 的官方 canon-memory 技能，供 OpenClaw 个人助手即装即用。",
   skillsDesc:"通过 Agent Skills CLI 为 Claude Code、Codex、Cursor、Antigravity 等安装通用技能。",
   claudeDesc:"支持 Claude Code 插件市场直接安装，或一键写入 Stdio / HTTP MCP 配置。",
@@ -222,7 +222,7 @@ const ecoLinks = [
   {id:"github",label:"GitHub",icon:"github",href:LINKS.github},
   {id:"npm",label:"npm",icon:"box",href:LINKS.npm},
   {id:"clawhub",label:"ClawHub",icon:"spark",href:LINKS.clawhub},
-  {id:"releases",label:"v0.2.0",icon:"download",href:LINKS.releases},
+  {id:"releases",labelKey:"pillReleases",icon:"download",href:LINKS.releases},
 ];
 const catalog = [
   {id:"npm",name:"npm (canon-memory)",icon:"box",href:LINKS.npm},
@@ -551,10 +551,10 @@ function render() {
   document.querySelectorAll("[data-lang]").forEach(node=>node.setAttribute("aria-pressed",node.dataset.lang===lang));
   $("nav").innerHTML=tabs.map(tab=>'<button type="button" data-action="tab" data-id="'+tab+'" aria-current="'+(state.tab===tab)+'">'+icon(tab)+e(t(tab))+'</button>').join("");
   $("rail-links").innerHTML='<small>'+e(t("ecosystem"))+'</small>'+ecoLinks.map(item=>
-    '<a href="'+e(item.href)+'" target="_blank" rel="noopener noreferrer"><span>'+icon(item.icon)+e(item.label)+'</span>'+icon("external")+'</a>'
+    '<a href="'+e(item.href)+'" target="_blank" rel="noopener noreferrer"><span>'+icon(item.icon)+e(item.labelKey?t(item.labelKey):item.label)+'</span>'+icon("external")+'</a>'
   ).join("");
   $("eco-bar").innerHTML=ecoLinks.map(item=>
-    '<a class="eco-pill" href="'+e(item.href)+'" target="_blank" rel="noopener noreferrer">'+icon(item.icon)+'<span>'+e(item.label)+'</span></a>'
+    '<a class="eco-pill" href="'+e(item.href)+'" target="_blank" rel="noopener noreferrer">'+icon(item.icon)+'<span>'+e(item.labelKey?t(item.labelKey):item.label)+'</span></a>'
   ).join("");
   for (const tab of tabs) $("panel-"+tab).hidden=state.tab!==tab;
   $("page-title").textContent=t(state.tab); $("page-description").textContent=t(state.tab+"Desc");

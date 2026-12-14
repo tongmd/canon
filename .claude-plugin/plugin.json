@@ -1,7 +1,7 @@
 {
   "name": "canon-memory",
   "version": "0.2.0",
-  "description": "High-concurrency personal memory hub with Protocol v2 client manifest handshake and domain alignment",
+  "description": "High-concurrency personal memory hub with client manifest handshake and domain alignment",
   "author": { "name": "Tong Zhang" },
   "repository": "https://github.com/tongmd/canon",
   "license": "MIT",

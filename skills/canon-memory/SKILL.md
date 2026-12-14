@@ -1,6 +1,6 @@
 ---
 name: canon-memory
-description: Connect any AI agent or personal assistant to Canon's high-concurrency personal memory hub with Protocol v2 client manifest handshake, domain-aligned recall, conflict dry-runs, and idempotent durable preference updates. Use when recalling user preferences, handshaking an app or agent manifest (such as openclaw, codex, claude, cursor, antigravity, or custom assistants and apps), checking domain boundaries before writing memory, recording user-authorized durable rules, or installing Canon MCP and skills on a new machine.
+description: Connect any AI agent or personal assistant to Canon's high-concurrency personal memory hub with client manifest handshake, domain-aligned recall, conflict dry-runs, and idempotent durable preference updates. Use when recalling user preferences, handshaking an app or agent manifest (such as openclaw, codex, claude, cursor, antigravity, or custom assistants and apps), checking domain boundaries before writing memory, recording user-authorized durable rules, or installing Canon MCP and skills on a new machine.
 homepage: https://canon.stonezhang.com
 metadata:
   author: tongmd

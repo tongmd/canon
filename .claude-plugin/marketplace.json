@@ -7,7 +7,7 @@
       "name": "canon-memory",
       "source": "./",
       "version": "0.2.0",
-      "description": "High-concurrency personal memory hub with Protocol v2 domain alignment"
+      "description": "High-concurrency personal memory hub with client domain alignment"
     }
   ]
 }

@@ -63,7 +63,7 @@ Usage:
   canon-memory <command> [options]
 
 Commands:
-  mcp            Run Protocol v2 Stdio MCP server (canon_recall, canon_ingest, canon_align, canon_revert, canon_status)
+  mcp            Run Stdio MCP server (canon_recall, canon_ingest, canon_align, canon_revert, canon_status)
   install        Install canon-memory skill & MCP integration (${INSTALL_TARGETS.join(", ")})
   handshake      Register or update a client's domain alignment manifest
   recall         Recall domain-aligned preferences for a client/task
@@ -82,7 +82,7 @@ Common Options:
   --owner <OWNER>            Memory owner namespace [env: CANON_OWNER, default: default]
   --token <TOKEN>            Bearer token [env: CANON_TOKEN]
   --token-file <PATH>        Bearer token file [env: CANON_TOKEN_FILE, default: ~/.canon/token]
-  --client-id <ID>           Client manifest ID (e.g. betty, biubiu, rock, openclaw, ulemi, codex)
+  --client-id <ID>           Client manifest ID (e.g. openclaw, codex, claude, antigravity, notes-app)
   --domains <d1,d2,...>      Comma-separated canonical domains
   --json                     Print full JSON response
 `);

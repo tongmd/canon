@@ -6,14 +6,14 @@
 
 <p align="center">
   <strong>One authoritative personal memory hub for all your AI agents and personal apps.</strong><br/>
-  Single-writer group commits in Rust | Protocol v2 Domain Alignment | Lock-free microsecond recall | npm SDK, Stdio MCP &amp; Universal Skill
+  Single-writer group commits in Rust | Client Domain Alignment | Lock-free microsecond recall | npm SDK, Stdio MCP &amp; Universal Skill
 </p>
 
 <p align="center">
   <a href="https://canon.stonezhang.com"><img src="https://img.shields.io/badge/Product_Homepage_%26_Demo-canon.stonezhang.com-F59E0B?style=flat-square" alt="Product Homepage and Live Sandbox" /></a>
   <a href="https://www.npmjs.com/package/canon-memory"><img src="https://img.shields.io/npm/v/canon-memory?style=flat-square&amp;color=CB3837&amp;logo=npm" alt="npm canon-memory" /></a>
   <a href="https://clawhub.ai/skills/canon-memory"><img src="https://img.shields.io/badge/ClawHub-canon--memory-818CF8?style=flat-square" alt="ClawHub canon-memory" /></a>
-  <a href="https://github.com/tongmd/canon/releases/latest"><img src="https://img.shields.io/github/v/release/tongmd/canon?style=flat-square&amp;color=10B981" alt="GitHub Release" /></a>
+  <a href="https://github.com/tongmd/canon/releases/latest"><img src="https://img.shields.io/badge/Releases-Prebuilt_Binaries-10B981?style=flat-square" alt="Prebuilt Binaries" /></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-6366F1?style=flat-square" alt="MIT License" /></a>
 </p>
 
@@ -26,7 +26,7 @@ When 20+ coding agents, personal assistants, and web applications share personal
 **Canon flattens the merge hierarchy to 1 and isolates context by negotiated domain manifests:**
 
 - **Idempotent event ingestion** — clients never fight over locks or diffs; one centralized Rust single-writer per owner drains bounded queues in **SQLite WAL group-commit batches (up to 256 events/tx)**, deduplicates retries, merges similar rules, flags contradictions, and swaps an immutable **`ArcSwap`** snapshot.
-- **Protocol v2 Client Manifest Handshake &amp; Domain Alignment** — every app or assistant declares its `client_id`, `domains` (`all`, `ui-taste`, `personal-apps`, `personal-life`, `communication`, `writing`, `coding`, `ops`, `research`, `benchmark`), and `writable_domains` so product UIs never recall dev/benchmark noise and assistants stay within their write boundaries.
+- **Client Manifest Handshake &amp; Domain Alignment** — every app or assistant declares its `client_id`, `domains` (`all`, `ui-taste`, `personal-apps`, `personal-life`, `communication`, `writing`, `coding`, `ops`, `research`, `benchmark`), and `writable_domains` so product UIs never recall dev/benchmark noise and assistants stay within their write boundaries.
 - **Lock-free microsecond recall** — readers never block writers (and writers never block readers), backed by an in-memory bilingual inverted index (English tokens + Chinese bigrams).
 - **Interactive Product Sandbox &amp; Embedded Dashboard** — inspect **My Canon**, audit the **Merge Feed**, one-click **Revert**, manage **Connected Agents**, export JSON/Markdown, or stress-test **32 concurrent agents** live at **[canon.stonezhang.com](https://canon.stonezhang.com)**.
 
@@ -52,7 +52,7 @@ CANON_TOKEN="<token>" npx -y canon-memory install \
   --client-id openclaw \
   --targets openclaw,claude,codex,antigravity,cursor
 
-# Run zero-dependency Protocol v2 Stdio MCP server in any MCP host (local or remote HTTPS)
+# Run zero-dependency Stdio MCP server in any MCP host (local or remote HTTPS)
 CANON_URL="https://canon.example.com" \
 CANON_OWNER="default" \
 CANON_TOKEN="<token>" \
@@ -113,7 +113,7 @@ Measured with `cargo run --release -- bench` (64 concurrent writers x 100 events
 | **Write throughput (durable WAL)** | **12,711 ops/s** |
 | **Lost writes / 409 lock storms / cross-domain leaks** | **0 / 0 / 0** |
 
-## Protocol v2 HTTP &amp; Dual MCP Endpoints
+## HTTP &amp; Dual MCP Endpoints
 
 | Route | Purpose |
 | --- | --- |
