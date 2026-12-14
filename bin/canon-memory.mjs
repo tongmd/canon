@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 import fs from "node:fs";
-import { CanonClient, PACKAGE_VERSION, SKILL_PATH } from "../src/index.mjs";
-import { INSTALL_TARGETS, installCanonIntegrations } from "../src/installer.mjs";
-import { runMcpStdioServer } from "../src/mcp-stdio.mjs";
-import { execNativeCanon } from "../src/native.mjs";
+import { CanonClient, PACKAGE_VERSION, SKILL_PATH } from "../npm/src/index.mjs";
+import { INSTALL_TARGETS, installCanonIntegrations } from "../npm/src/installer.mjs";
+import { runMcpStdioServer } from "../npm/src/mcp-stdio.mjs";
+import { execNativeCanon } from "../npm/src/native.mjs";
 
 function parseArgs(argv) {
   const flags = {};

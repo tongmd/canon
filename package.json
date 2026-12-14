@@ -17,7 +17,7 @@
     "node": ">=18.18.0"
   },
   "bin": {
-    "canon-memory": "./npm/bin/canon-memory.mjs"
+    "canon-memory": "bin/canon-memory.mjs"
   },
   "main": "./npm/src/index.mjs",
   "types": "./npm/src/index.d.ts",
@@ -31,7 +31,7 @@
     "./skill": "./skills/canon-memory/SKILL.md"
   },
   "files": [
-    "npm/bin/",
+    "bin/",
     "npm/src/",
     "skills/canon-memory/SKILL.md",
     "assets/canon-logo.svg",

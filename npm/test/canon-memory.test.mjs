@@ -335,7 +335,7 @@ test("Universal installer configures all targets non-destructively with backups"
       const child = spawn(
         process.execPath,
         [
-          path.resolve("npm/bin/canon-memory.mjs"),
+          path.resolve("bin/canon-memory.mjs"),
           "protocol",
           "--url",
           mock.url,
