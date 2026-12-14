@@ -71,16 +71,16 @@ dialog{color:var(--text);width:min(480px,calc(100% - 28px));padding:20px;border:
 <div class="banner error" id="banner" hidden></div>
 <section class="hero" id="hero" hidden></section>
 <div class="heading"><div><h1 id="page-title"></h1><p id="page-description"></p></div><button class="button primary" id="new-rule" data-action="new"></button></div>
-<section id="memory" aria-labelledby="page-title">
+<section id="panel-memory" aria-labelledby="page-title">
 <div class="stats" id="stats"></div>
 <div class="split">
 <div class="panel"><div class="panel-head"><h2 data-i="rules">Memory rules</h2><span class="chip" id="rule-count"></span></div><div class="toolbar"><label class="search-box" id="search-box"><span id="search-icon"></span><input id="search" type="search" aria-label="Search memories"></label><div class="filters" id="filters"></div></div><div class="rule-list" id="rules"></div></div>
 <aside class="panel"><div class="panel-head"><h2 data-i="recent">Recent merges</h2><button class="link" data-action="view-merges" data-i="viewAll">View feed</button></div><div class="activity" id="activity"></div></aside>
 </div>
 </section>
-<section id="merges" aria-labelledby="page-title" hidden><div id="merge-feed" class="full-list"></div></section>
-<section id="agents" aria-labelledby="page-title" hidden><div id="agent-cards" class="agent-grid"></div><div class="panel"><div class="panel-head"><h2 data-i="agentActivity">Agent activity</h2></div><div class="table-scroll"><table class="agent-table"><thead><tr><th data-i="agent">Agent</th><th data-i="events">Events</th><th data-i="revision">Revision</th><th data-i="seen">Last seen</th></tr></thead><tbody id="agent-table"></tbody></table></div></div></section>
-<section id="history" aria-labelledby="page-title" hidden>
+<section id="panel-merges" aria-labelledby="page-title" hidden><div id="merge-feed" class="full-list"></div></section>
+<section id="panel-agents" aria-labelledby="page-title" hidden><div id="agent-cards" class="agent-grid"></div><div class="panel"><div class="panel-head"><h2 data-i="agentActivity">Agent activity</h2></div><div class="table-scroll"><table class="agent-table"><thead><tr><th data-i="agent">Agent</th><th data-i="events">Events</th><th data-i="revision">Revision</th><th data-i="seen">Last seen</th></tr></thead><tbody id="agent-table"></tbody></table></div></div></section>
+<section id="panel-history" aria-labelledby="page-title" hidden>
 <div class="lab panel"><div class="lab-top"><div><h2 data-i="lab">Concurrency Lab</h2><p data-i="labDescription">32 parallel agents send retries and conflicting preferences to Canon.</p></div><button class="button primary" id="fire" data-action="fire"></button></div><div id="lab-display"></div></div>
 <div class="exports"><button class="button" data-action="export" data-id="markdown" id="export-md"></button><button class="button" data-action="export" data-id="json" id="export-json"></button></div>
 <div id="history-feed" class="full-list"></div>
@@ -151,7 +151,7 @@ const translations = {
   conflict:"Potential conflict",merged:"Merged",reverted:"Reverted",revert:"Revert",retry:"Duplicate",failed:"Failed",details:"Event details",latency:"Latency",
   lab:"Concurrency Lab",labDescription:"32 parallel agents send retries and conflicting preferences to Canon.",fire:"Fire 32 Concurrent Agents",
   labScope:"Lab writes use the concurrency-lab project.",throughput:"Requests / sec",batch:"Largest batch",settled:"Completed",result:"Canonical lab memories",
-  exportMD:"Export Markdown",exportJSON:"Export JSON",copy:"Copy command",copyCmd:"Copy",copyNative:"Copy CLI setup",copyHttp:"Copy HTTP MCP",copyPlugin:"Copy Marketplace",
+  exportMD:"Export Markdown",exportJSON:"Export JSON",copy:"Copy setup",copyCmd:"Copy",copyNative:"CLI setup",copyHttp:"HTTP MCP",copyPlugin:"Marketplace",
   openLink:"Open",copied:"Copied to clipboard",text:"Memory",scope:"Scope",project:"Project",condition:"Condition",evidence:"Evidence",priority:"Priority",
   expiry:"Expires locally at",close:"Close",cancel:"Cancel",save:"Save memory",saved:"Memory saved",deleted:"Memory deleted",revertDone:"Compensating commit saved",
   deletePrompt:"Delete this memory?",revertPrompt:"Revert this change?",connection:"Connection",token:"Bearer token",connect:"Connect",
@@ -187,7 +187,7 @@ const translations = {
   conflict:"潜在冲突",merged:"已合并",reverted:"已撤销",revert:"撤销",retry:"幂等去重",failed:"失败",details:"事件详情",latency:"延迟",
   lab:"并发实验室",labDescription:"32 个智能体并行向 Canon 发送重复重试与相互矛盾的偏好。",fire:"启动 32 个并发智能体",
   labScope:"压测写入归入 concurrency-lab 项目。",throughput:"请求 / 秒",batch:"最大组提交批次",settled:"已完成",result:"合并后的权威记忆",
-  exportMD:"导出 Markdown",exportJSON:"导出 JSON",copy:"复制安装命令",copyCmd:"复制",copyNative:"复制 CLI 安装",copyHttp:"复制 HTTP MCP",copyPlugin:"复制插件市场命令",
+  exportMD:"导出 Markdown",exportJSON:"导出 JSON",copy:"复制安装命令",copyCmd:"复制",copyNative:"CLI 安装",copyHttp:"HTTP MCP",copyPlugin:"插件市场",
   openLink:"前往查看",copied:"已复制到剪贴板",text:"记忆内容",scope:"范围",project:"项目",condition:"适用条件",evidence:"依据",priority:"优先级",
   expiry:"过期时间（本地）",close:"关闭",cancel:"取消",save:"保存记忆",saved:"记忆已保存",deleted:"记忆已删除",revertDone:"已写入补偿撤销提交",
   deletePrompt:"删除这条记忆？",revertPrompt:"撤销这次变更？",connection:"连接工作区",token:"Bearer 令牌",connect:"连接",
@@ -441,7 +441,7 @@ async function refresh(force=false) {
 function go(tab) { if (tabs.includes(tab)) location.hash=tab; }
 function renderHero() {
   const hero=$("hero");
-  const show=state.mode==="demo";
+  const show=state.mode==="demo"&&state.tab==="memory";
   hero.hidden=!show;
   if (!show) return;
   const activeMethod=installMethods.find(m=>m.id===state.installTab)||installMethods[0];
@@ -556,7 +556,7 @@ function render() {
   $("eco-bar").innerHTML=ecoLinks.map(item=>
     '<a class="eco-pill" href="'+e(item.href)+'" target="_blank" rel="noopener noreferrer">'+icon(item.icon)+'<span>'+e(item.label)+'</span></a>'
   ).join("");
-  for (const tab of tabs) $(tab).hidden=state.tab!==tab;
+  for (const tab of tabs) $("panel-"+tab).hidden=state.tab!==tab;
   $("page-title").textContent=t(state.tab); $("page-description").textContent=t(state.tab+"Desc");
   $("owner-label").textContent=state.mode==="demo"?t("sandbox"):t("owner");
   $("owner").textContent=state.mode==="demo"?"local-browser":state.owner||state.defaultOwner;
@@ -727,7 +727,9 @@ $("connection-form").addEventListener("submit",async(event)=>{
 $("search").addEventListener("input",(event)=>{state.query=event.target.value;renderRules();});
 function route() {
   const urlTab=location.hash.slice(1);
-  state.tab=tabs.includes(urlTab)?urlTab:"memory"; render();
+  state.tab=tabs.includes(urlTab)?urlTab:"memory";
+  window.scrollTo(0,0);
+  render();
 }
 window.addEventListener("hashchange",route);
 route(); init().catch(handleError);
