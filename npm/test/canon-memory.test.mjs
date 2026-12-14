@@ -161,43 +161,43 @@ test("bundled SKILL.md exists and has valid frontmatter", () => {
 test("CanonClient handshake, domain filtering, idempotent retries & 32x concurrent stress", async () => {
   const mock = await startMockCanonServer();
   try {
-    const biubiu = new CanonClient({
+    const assistant = new CanonClient({
       url: mock.url,
-      owner: "tongzhang",
+      owner: "alice",
       token: "test-secret",
-      clientId: "biubiu",
+      clientId: "assistant-daily",
     });
 
-    const hs = await biubiu.handshake({
+    const hs = await assistant.handshake({
       kind: "personal-agent",
       domains: ["all", "personal-life", "communication"],
     });
-    assert.equal(hs.manifest.client_id, "biubiu");
+    assert.equal(hs.manifest.client_id, "assistant-daily");
 
     const key = deriveIdempotencyKey({
-      clientId: "biubiu",
+      clientId: "assistant-daily",
       scope: "global",
       domains: ["personal-life"],
-      text: "Prefer GitHub workflows for Biubiu collaboration.",
+      text: "Prefer GitHub workflows for team collaboration.",
     });
-    const r1 = await biubiu.ingest({
+    const r1 = await assistant.ingest({
       scope: "global",
       domains: ["personal-life"],
-      text: "Prefer GitHub workflows for Biubiu collaboration.",
+      text: "Prefer GitHub workflows for team collaboration.",
       idempotencyKey: key,
     });
-    const r2 = await biubiu.ingest({
+    const r2 = await assistant.ingest({
       scope: "global",
       domains: ["personal-life"],
-      text: "Prefer GitHub workflows for Biubiu collaboration.",
+      text: "Prefer GitHub workflows for team collaboration.",
       idempotencyKey: key,
     });
     assert.equal(r1.status, "merged");
     assert.equal(r2.status, "duplicate");
     assert.equal(r1.revision, r2.revision);
 
-    // Benchmark noise in 'benchmark' domain must NOT leak to biubiu
-    await biubiu.ingest({
+    // Benchmark noise in 'benchmark' domain must NOT leak to assistant-daily
+    await assistant.ingest({
       scope: "global",
       domains: ["benchmark"],
       text: "Synthetic benchmark fixture 999",
@@ -206,16 +206,16 @@ test("CanonClient handshake, domain filtering, idempotent retries & 32x concurre
     // 32 concurrent writers + 32 concurrent readers
     await Promise.all([
       ...Array.from({ length: 32 }, (_, idx) =>
-        biubiu.ingest({
+        assistant.ingest({
           scope: "global",
           domains: ["communication"],
           text: `Concurrent social rule ${idx}`,
         })
       ),
-      ...Array.from({ length: 32 }, () => biubiu.recall({ query: "GitHub" })),
+      ...Array.from({ length: 32 }, () => assistant.recall({ query: "GitHub" })),
     ]);
 
-    const mem = await biubiu.recall();
+    const mem = await assistant.recall();
     assert.equal(mem.rules.length, 33);
     assert.ok(!mem.context.includes("Synthetic benchmark fixture 999"));
   } finally {
@@ -233,9 +233,9 @@ test("Stdio MCP server supports newline JSON-RPC and Content-Length framing", as
 
     const serverPromise = runMcpStdioServer({
       url: mock.url,
-      owner: "tongzhang",
+      owner: "alice",
       token: "test-secret",
-      clientId: "betty",
+      clientId: "social-agent",
       domains: ["all", "communication"],
       stdin,
       stdout,
@@ -267,7 +267,7 @@ test("Stdio MCP server supports newline JSON-RPC and Content-Length framing", as
           arguments: {
             scope: "global",
             domains: ["communication"],
-            text: "Betty manages Muse social follow-ups.",
+            text: "Keep collaborator follow-ups concise and timely.",
           },
         },
       })}\n`
@@ -291,7 +291,7 @@ test("Stdio MCP server supports newline JSON-RPC and Content-Length framing", as
     assert.equal(lines.length, 4);
     assert.equal(lines[0].result.serverInfo.name, "canon-memory");
     assert.equal(lines[1].result.tools.length, 5);
-    assert.match(lines[3].result.content[0].text, /Betty manages Muse social follow-ups/);
+    assert.match(lines[3].result.content[0].text, /Keep collaborator follow-ups concise/);
   } finally {
     await mock.close();
   }
@@ -309,9 +309,9 @@ test("Universal installer configures all targets non-destructively with backups"
     const report = await installCanonIntegrations({
       homeDir: tmpHome,
       url: mock.url,
-      owner: "tongzhang",
+      owner: "alice",
       token: "test-secret",
-      clientId: "biubiu",
+      clientId: "openclaw",
       targets: "all",
     });
 
@@ -340,7 +340,7 @@ test("Universal installer configures all targets non-destructively with backups"
           "--url",
           mock.url,
           "--owner",
-          "tongzhang",
+          "alice",
           "--token",
           "test-secret",
         ],

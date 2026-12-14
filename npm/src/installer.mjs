@@ -69,7 +69,7 @@ function upsertCodexTomlMcp(existingToml, { url, owner, tokenFile, clientId }) {
 
 export async function installCanonIntegrations(options = {}) {
   const homeDir = path.resolve(options.homeDir || os.homedir());
-  const base = normalizeBaseUrl(options.url || process.env.CANON_URL || "https://api.canon.stonezhang.com");
+  const base = normalizeBaseUrl(options.url || process.env.CANON_URL || "http://127.0.0.1:19510");
   const baseUrl = base.toString().replace(/\/+$/, "");
   const owner = (options.owner || process.env.CANON_OWNER || "default").trim();
   const remoteMcp = Boolean(options.remoteMcp);
