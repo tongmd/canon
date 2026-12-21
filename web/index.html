@@ -847,18 +847,24 @@ dialog::backdrop {
 /* Footer */
 .site-footer {
   background: var(--surface-soft);
-  padding: 36px 0;
+  padding: 40px 0 48px;
   font-size: 13.5px;
   color: var(--ink-tertiary);
 }
 .footer-inner {
   display: flex;
-  align-items: center;
+  align-items: flex-start;
   justify-content: space-between;
-  gap: 16px;
+  gap: 18px 32px;
   flex-wrap: wrap;
 }
-.footer-links { display: flex; gap: 20px; flex-wrap: wrap; }
+.footer-brand {
+  display: block;
+  color: var(--ink);
+  font-weight: 600;
+  margin-bottom: 3px;
+}
+.footer-links { display: flex; gap: 12px 20px; flex-wrap: wrap; }
 .footer-links a { color: var(--ink-secondary); }
 .footer-links a:hover { color: var(--ink); }
 
@@ -1025,13 +1031,19 @@ dialog::backdrop {
 
 <footer class="site-footer">
   <div class="container footer-inner">
-    <span data-i="footerCopy">Canon Open-Source Personal Memory Infrastructure. Released under the MIT License.</span>
+    <div>
+      <span class="footer-brand">Wutongshan LLC</span>
+      <span data-i="footerCopy">Canon Open-Source Personal Memory Infrastructure, operated by Wutongshan LLC. Released under the MIT License. Copyright &copy; 2026 Wutongshan LLC.</span>
+    </div>
     <div class="footer-links">
       <a href="https://github.com/tongmd/canon" target="_blank" rel="noopener">GitHub</a>
       <a href="https://www.npmjs.com/package/canon-memory" target="_blank" rel="noopener">npm</a>
       <a href="https://clawhub.ai/skills/canon-memory" target="_blank" rel="noopener">ClawHub</a>
       <a href="https://github.com/tongmd/canon/releases/latest" target="_blank" rel="noopener" data-i="releases">Releases</a>
-      <a href="https://stonezhang.com/" target="_blank" rel="noopener">Tong Zhang</a>
+      <a href="https://wutongshan.stonezhang.com/">Wutongshan LLC</a>
+      <a href="https://wutongshan.stonezhang.com/privacy/" data-i="fPrivacy">Privacy Policy</a>
+      <a href="https://wutongshan.stonezhang.com/terms/" data-i="fTerms">Terms of Service</a>
+      <a href="https://wutongshan.stonezhang.com/support/" data-i="fSupport">Support</a>
     </div>
   </div>
 </footer>
@@ -1154,7 +1166,8 @@ const I18N = {
     distLead: "Start locally with a single npx command, add the universal skill, or embed the TypeScript client inside your own applications.",
     specTitle: "Engineering Ledger",
     specLead: "Measured with 64 concurrent writers and 64 concurrent domain-filtered readers against WAL-backed SQLite on Apple Silicon.",
-    footerCopy: "Canon Open-Source Personal Memory Infrastructure. Released under the MIT License.",
+    footerCopy: "Canon Open-Source Personal Memory Infrastructure, operated by Wutongshan LLC. Released under the MIT License. Copyright © 2026 Wutongshan LLC.",
+    fPrivacy: "Privacy Policy", fTerms: "Terms of Service", fSupport: "Support",
     releases: "Releases", close: "Close", cancel: "Cancel", save: "Save to Canon", connect: "Connect",
     fText: "Preference or Future Reminder", fScope: "Scope", fDomain: "Domain", fCondition: "When It Applies (Optional)", fRemind: "Wake / Remind At (Time Capsule)",
     optImmediate: "Active immediately (standing rule)", opt1Year: "In 1 year (+365d time capsule)", opt30Days: "In 30 days (+30d)",
@@ -1204,7 +1217,8 @@ const I18N = {
     distLead: "无需编译 Rust，一条 npx 命令即可自动启动本地守护、导入散落规则并配置全部主流智能体。",
     specTitle: "工程与性能账本",
     specLead: "基于 Apple Silicon 实测：64 并发写者与 64 并发分域读者对 SQLite WAL 持续压测。",
-    footerCopy: "Canon 开源跨智能体个人记忆底座，基于 MIT 许可证发布。",
+    footerCopy: "Canon 开源跨智能体个人记忆底座，由 Wutongshan LLC 运营，基于 MIT 许可证发布。Copyright © 2026 Wutongshan LLC.",
+    fPrivacy: "隐私政策", fTerms: "服务条款", fSupport: "客户支持",
     releases: "预编译发行版", close: "关闭", cancel: "取消", save: "存入 Canon", connect: "连接",
     fText: "长期偏好或远期提醒内容", fScope: "作用域 (Scope)", fDomain: "所属分域 (Domain)", fCondition: "触发场景（可选）", fRemind: "唤醒时间（时间胶囊）",
     optImmediate: "立即生效（常驻偏好规则）", opt1Year: "1 年后到期唤醒 (+365d 时间胶囊)", opt30Days: "30 天后到期唤醒 (+30d)",
