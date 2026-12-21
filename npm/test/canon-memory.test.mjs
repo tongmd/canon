@@ -6,7 +6,8 @@ import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import test from "node:test";
-import { CanonClient, SKILL_PATH, deriveIdempotencyKey } from "../src/index.mjs";
+import { CanonClient, SKILL_PATH, deriveIdempotencyKey, parseTimeInput } from "../src/index.mjs";
+import { harvestLocalRules } from "../src/harvest.mjs";
 import { installCanonIntegrations } from "../src/installer.mjs";
 import { runMcpStdioServer } from "../src/mcp-stdio.mjs";
 
@@ -68,6 +69,34 @@ function startMockCanonServer() {
         );
         return;
       }
+      if (req.method === "POST" && url.pathname === "/v1/events/batch") {
+        const receipts = (body.events || []).map((ev) => {
+          if (seenKeys.has(ev.idempotency_key)) {
+            return { ...seenKeys.get(ev.idempotency_key), status: "already_processed" };
+          }
+          revision += 1;
+          const rule = {
+            id: `rule-${revision}`,
+            scope: ev.scope || "global",
+            domains: ev.domains || ["all"],
+            text: ev.text || "",
+            remind_at: ev.remind_at || null,
+            revision,
+          };
+          rules.push(rule);
+          const receipt = {
+            revision,
+            status: "merged",
+            rule_id: rule.id,
+            commit_id: `commit-${revision}`,
+            effective_domains: rule.domains,
+          };
+          seenKeys.set(ev.idempotency_key, receipt);
+          return receipt;
+        });
+        res.end(JSON.stringify({ revision, receipts }));
+        return;
+      }
       if (req.method === "POST" && url.pathname === "/v1/events") {
         if (seenKeys.has(body.idempotency_key)) {
           res.end(JSON.stringify({ ...seenKeys.get(body.idempotency_key), status: "duplicate" }));
@@ -79,6 +108,7 @@ function startMockCanonServer() {
           scope: body.scope || "global",
           domains: body.domains || ["all"],
           text: body.text || "",
+          remind_at: body.remind_at || null,
           revision,
         };
         rules.push(rule);
@@ -305,6 +335,18 @@ test("Universal installer configures all targets non-destructively with backups"
       path.join(tmpHome, ".claude.json"),
       JSON.stringify({ existingKey: true, mcpServers: { other: { command: "echo" } } }, null, 2)
     );
+    fs.mkdirSync(path.join(tmpHome, ".claude"), { recursive: true });
+    fs.writeFileSync(
+      path.join(tmpHome, ".claude/CLAUDE.md"),
+      [
+        "# Style & Engineering",
+        "- Keep all product cards borderless on a crisp #ffffff canvas without 1px grey cages.",
+        "- Run cargo test before committing any backend change.",
+        "- OPENAI_API_KEY=sk-secret1234567890abcdef should never be harvested.",
+        "# Canon memory",
+        "- Always call canon_recall before work.",
+      ].join("\n")
+    );
 
     const report = await installCanonIntegrations({
       homeDir: tmpHome,
@@ -317,6 +359,28 @@ test("Universal installer configures all targets non-destructively with backups"
 
     assert.equal(report.targets.length, 7);
     assert.ok(report.backup);
+    assert.ok(report.harvest);
+    assert.equal(report.harvest.discovered, 2);
+    assert.equal(report.harvest.merged, 2);
+    assert.equal(report.harvest.domains["ui-taste"], 1);
+    assert.equal(report.harvest.domains.coding, 1);
+
+    // Second harvest is 100% idempotent
+    const client = new CanonClient({ url: mock.url, owner: "alice", token: "test-secret" });
+    const secondHarvest = await harvestLocalRules({ client, homeDir: tmpHome });
+    assert.equal(secondHarvest.duplicates, 2);
+
+    // Time-capsule remind_at shorthand parsing & ingestion
+    const isoFuture = parseTimeInput("+365d");
+    assert.ok(Date.parse(isoFuture) > Date.now() + 360 * 86400_000);
+    assert.equal(parseTimeInput("2027-12-20"), "2027-12-20T09:00:00Z");
+    const reminderReceipt = await client.ingest({
+      scope: "life",
+      domains: ["personal-life"],
+      text: "Renew passport before winter travel.",
+      remindAt: "+365d",
+    });
+    assert.equal(reminderReceipt.status, "merged");
     assert.ok(fs.existsSync(path.join(tmpHome, ".openclaw/skills/canon-memory/SKILL.md")));
     assert.ok(fs.existsSync(path.join(tmpHome, ".claude/skills/canon-memory/SKILL.md")));
     assert.ok(fs.existsSync(path.join(tmpHome, ".codex/skills/canon-memory/SKILL.md")));

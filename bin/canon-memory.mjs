@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 import fs from "node:fs";
+import os from "node:os";
+import { harvestLocalRules } from "../npm/src/harvest.mjs";
 import { CanonClient, PACKAGE_VERSION, SKILL_PATH } from "../npm/src/index.mjs";
 import { INSTALL_TARGETS, installCanonIntegrations } from "../npm/src/installer.mjs";
 import { runMcpStdioServer } from "../npm/src/mcp-stdio.mjs";
@@ -27,6 +29,9 @@ function parseArgs(argv) {
       "version",
       "json",
       "delete",
+      "dry-run",
+      "no-bootstrap",
+      "no-harvest",
       "remote-mcp",
       "remote-auth",
       "no-handshake",
@@ -63,12 +68,13 @@ Usage:
   canon-memory <command> [options]
 
 Commands:
+  install        Zero-config setup: start local hub, harvest scattered rules & wire (${INSTALL_TARGETS.join(", ")})
+  harvest        Scan existing CLAUDE.md, AGENTS.md & Cursor rules into domain-aligned Canon rules
   mcp            Run Stdio MCP server (canon_recall, canon_ingest, canon_align, canon_revert, canon_status)
-  install        Install canon-memory skill & MCP integration (${INSTALL_TARGETS.join(", ")})
   handshake      Register or update a client's domain alignment manifest
-  recall         Recall domain-aligned preferences for a client/task
+  recall         Recall domain-aligned preferences and due time-capsule reminders
   align          Dry-run rule domain classification, write boundaries & conflict checks
-  ingest         Record an authorized durable preference (or --delete --rule-id <id>)
+  ingest         Record a durable preference or future reminder (--remind-at +365d / YYYY-MM-DD)
   sync           Fetch incremental delta rules since --since-rev <n>
   status         Inspect protocol state, domain catalog, revision & registered clients
   history        List recent merge commits
@@ -126,6 +132,7 @@ async function main() {
   }
 
   if (cmd === "install") {
+    const autoBootstrap = !flags["no-bootstrap"] && !flags.url && !process.env.CANON_URL;
     const report = await installCanonIntegrations({
       url: flags.url,
       owner: flags.owner,
@@ -138,7 +145,31 @@ async function main() {
       remoteMcp: Boolean(flags["remote-mcp"]),
       remoteAuth: Boolean(flags["remote-auth"]),
       handshake: !flags["no-handshake"],
+      bootstrap: autoBootstrap,
+      harvest: !flags["no-harvest"],
+      workspaceDir: typeof flags.dir === "string" ? flags.dir : process.cwd(),
       homeDir: typeof flags.home === "string" ? flags.home : undefined,
+    });
+    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
+    return 0;
+  }
+
+  if (cmd === "harvest") {
+    const dryRun = Boolean(flags["dry-run"]);
+    const client = dryRun
+      ? null
+      : new CanonClient({
+          url: flags.url,
+          owner: flags.owner,
+          token: flags.token,
+          tokenFile: flags["token-file"],
+          clientId: flags["client-id"] || "canon-harvest",
+        });
+    const report = await harvestLocalRules({
+      client,
+      homeDir: typeof flags.home === "string" ? flags.home : os.homedir(),
+      workspaceDir: typeof flags.dir === "string" ? flags.dir : process.cwd(),
+      dryRun,
     });
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     return 0;
@@ -235,6 +266,8 @@ async function main() {
         rule_id: flags["rule-id"],
         text: text || undefined,
         condition: flags.condition || flags.when,
+        remind_at: flags["remind-at"],
+        expires_at: flags["expires-at"],
         evidence: flags.evidence ?? "",
         idempotency_key: flags["idempotency-key"],
         priority: flags.priority !== undefined ? Number(flags.priority) : undefined,

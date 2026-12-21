@@ -81,6 +81,7 @@ pub struct CompiledSnapshot {
     pub recent_conflicts: Vec<String>,
     globals: Vec<usize>,
     scoped: Vec<usize>,
+    timed: Vec<usize>,
     rule_domains: Vec<Vec<String>>,
     postings: HashMap<String, Vec<(usize, f32)>>,
     by_scope: HashMap<String, Vec<usize>>,
@@ -120,11 +121,15 @@ impl CompiledSnapshot {
         let rule_domains: Vec<Vec<String>> = rules.iter().map(|r| r.effective_domains()).collect();
         let mut globals = Vec::new();
         let mut scoped = Vec::new();
+        let mut timed = Vec::new();
         let mut terms = Vec::new();
         let mut total_terms = 0;
         let mut by_scope = HashMap::<String, Vec<usize>>::new();
         let mut by_project = HashMap::<String, Vec<usize>>::new();
         for (index, rule) in rules.iter().enumerate().filter(|(_, rule)| rule.active) {
+            if rule.remind_at.is_some() {
+                timed.push(index);
+            }
             if rule.scope == "global" {
                 globals.push(index);
                 if let Some(project) = &rule.project {
@@ -136,6 +141,8 @@ impl CompiledSnapshot {
                 if let Some(project) = &rule.project {
                     by_project.entry(project.clone()).or_default().push(index);
                 }
+            }
+            if rule.scope != "global" || rule.remind_at.is_some() {
                 let mut frequency = HashMap::<String, usize>::new();
                 let mut length = 0;
                 for token in tokens(&rule.text)
@@ -149,7 +156,8 @@ impl CompiledSnapshot {
                 terms.push((index, length, frequency));
             }
         }
-        let average = (total_terms as f32 / scoped.len().max(1) as f32).max(1.0);
+        let indexed_docs = terms.len().max(1);
+        let average = (total_terms as f32 / indexed_docs as f32).max(1.0);
         let mut postings = HashMap::<String, Vec<(usize, f32)>>::new();
         for (index, length, frequency) in terms {
             let norm = 1.2 * (0.25 + 0.75 * length as f32 / average);
@@ -163,7 +171,7 @@ impl CompiledSnapshot {
         }
         for entries in postings.values_mut() {
             let df = entries.len() as f32;
-            let idf = ((scoped.len() as f32 - df + 0.5) / (df + 0.5)).ln_1p();
+            let idf = ((indexed_docs as f32 - df + 0.5) / (df + 0.5)).ln_1p();
             for (_, weight) in entries {
                 *weight *= idf;
             }
@@ -191,6 +199,7 @@ impl CompiledSnapshot {
             recent_conflicts,
             globals,
             scoped,
+            timed,
             rule_domains,
             postings,
             by_scope,
@@ -326,7 +335,10 @@ impl CompiledSnapshot {
     }
 
     pub fn recall(&self, request: &Recall) -> Memory {
-        let now = Utc::now();
+        self.recall_at(request, Utc::now())
+    }
+
+    pub fn recall_at(&self, request: &Recall, now: DateTime<Utc>) -> Memory {
         let manifest = request
             .client_id
             .as_deref()
@@ -369,13 +381,24 @@ impl CompiledSnapshot {
                 )
         };
 
+        let due_indices: Vec<usize> = self
+            .timed
+            .iter()
+            .copied()
+            .filter(|&i| self.rules[i].is_due(now) && eligible(i))
+            .collect();
+
         let mut ranking = Vec::new();
         if request.query.trim().is_empty() {
             ranking.extend(
                 self.scoped
                     .iter()
                     .copied()
-                    .filter(|&i| eligible(i))
+                    .filter(|&i| {
+                        !self.rules[i].is_scheduled(now)
+                            && !due_indices.contains(&i)
+                            && eligible(i)
+                    })
                     .map(|i| (i, 0.0)),
             );
         } else {
@@ -385,7 +408,7 @@ impl CompiledSnapshot {
             terms.dedup();
             for token in terms {
                 for &(i, weight) in self.postings.get(&token).into_iter().flatten() {
-                    if eligible(i) {
+                    if !due_indices.contains(&i) && eligible(i) {
                         *scores.entry(i).or_default() += weight;
                     }
                 }
@@ -401,7 +424,10 @@ impl CompiledSnapshot {
                 .flatten()
                 .filter(|&&index| self.rules[index].scope != "global");
             for &index in related_scope.chain(related_project) {
-                if eligible(index) {
+                if !self.rules[index].is_scheduled(now)
+                    && !due_indices.contains(&index)
+                    && eligible(index)
+                {
                     scores.entry(index).or_default();
                 }
             }
@@ -420,25 +446,64 @@ impl CompiledSnapshot {
         }
         ranking.sort_unstable_by(|(i, a), (j, b)| b.total_cmp(a).then(i.cmp(j)));
 
+        let format_timed_line = |rule: &Rule, prefix: &str| {
+            let date = rule
+                .remind_at
+                .map(|dt| dt.format("%Y-%m-%d").to_string())
+                .unwrap_or_default();
+            match rule
+                .condition
+                .as_deref()
+                .filter(|condition| !condition.is_empty())
+            {
+                Some(condition) => {
+                    format!("- [{prefix} {date}, {}] {} ({condition})\n", rule.scope, rule.text)
+                }
+                None => format!("- [{prefix} {date}, {}] {}\n", rule.scope, rule.text),
+            }
+        };
+
         let mut rules = Vec::new();
         let mut context = String::new();
         let mut remaining = request.max_chars;
         let mut truncated = false;
-        for i in self
-            .globals
+        let ordered = due_indices
             .iter()
             .copied()
-            .filter(|&i| eligible(i))
-            .chain(ranking.into_iter().map(|(i, _)| i))
-        {
-            let (line, count) = &self.lines[i];
-            if *count > remaining {
+            .chain(
+                self.globals
+                    .iter()
+                    .copied()
+                    .filter(|&i| {
+                        !self.rules[i].is_scheduled(now)
+                            && !due_indices.contains(&i)
+                            && eligible(i)
+                    }),
+            )
+            .chain(ranking.into_iter().map(|(i, _)| i));
+
+        for i in ordered {
+            let rule = &self.rules[i];
+            let owned_line;
+            let (line_str, count) = if rule.is_due(now) {
+                owned_line = format_timed_line(rule, "due");
+                let c = owned_line.chars().count();
+                (owned_line.as_str(), c)
+            } else if rule.is_scheduled(now) {
+                owned_line = format_timed_line(rule, "scheduled");
+                let c = owned_line.chars().count();
+                (owned_line.as_str(), c)
+            } else {
+                let (line, c) = &self.lines[i];
+                (line.as_str(), *c)
+            };
+            if count > remaining {
                 truncated = true;
                 continue;
             }
             remaining -= count;
-            context.push_str(line);
-            rules.push(Arc::clone(&self.rules[i]));
+            context.push_str(line_str);
+            rules.push(Arc::clone(rule));
         }
         let delta = request
             .since_rev

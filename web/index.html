@@ -3,737 +3,2128 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#0b0f17">
-<meta name="description" content="Canon: open-source personal memory hub for AI agents and apps. Single-writer group commits in Rust, lock-free recall, client domain alignment, npm SDK, MCP, and universal agent skill.">
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
+<meta name="description" content="Canon: open-source personal memory infrastructure for AI agents and apps. Harvest existing agent rules in 10 seconds, isolate context by domain manifest, and relay time-capsule reminders across active assistants.">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://canon.stonezhang.com/">
-<meta property="og:title" content="Canon — Personal Memory Hub for AI Agents">
-<meta property="og:description" content="Open-source Rust memory engine with lock-free microsecond recall, client domain alignment, zero-dependency npm CLI & MCP, ClawHub skill, and interactive sandbox.">
+<meta property="og:title" content="Canon — Memory That Outlives Every App and Agent">
+<meta property="og:description" content="Teach one agent, isolate by domain, and wake reminders across active assistants a year later. Single-writer Rust engine, zero-config npm installer, MCP, and universal skill.">
 <meta property="og:image" content="https://canon.stonezhang.com/canon-banner.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Canon — Personal Memory Hub for AI Agents">
-<meta name="twitter:description" content="High-concurrency Rust memory hub for Claude Code, Codex, OpenClaw, Antigravity, Cursor, and personal apps.">
+<meta name="twitter:title" content="Canon — Memory That Outlives Every App and Agent">
+<meta name="twitter:description" content="Domain-aligned personal memory hub for Claude Code, Codex, Antigravity, Cursor, OpenClaw, and personal apps.">
 <meta name="twitter:image" content="https://canon.stonezhang.com/canon-banner.png">
-<title>Canon — Open-Source Personal Memory Hub</title>
-<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20256%20256%22%20fill%3D%22none%22%3E%0A%20%20%3Cdefs%3E%0A%20%20%20%20%3CradialGradient%20id%3D%22bg%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2265%25%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23131926%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%230B0F17%22%2F%3E%0A%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%3CradialGradient%20id%3D%22starGlow%22%20cx%3D%2250%25%22%20cy%3D%2250%25%22%20r%3D%2250%25%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23FFFFFF%22%20stop-opacity%3D%221%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%2245%25%22%20stop-color%3D%22%23FDE68A%22%20stop-opacity%3D%220.85%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23F59E0B%22%20stop-opacity%3D%220%22%2F%3E%0A%20%20%20%20%3C%2FradialGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22amber%22%20x1%3D%2236%22%20y1%3D%2236%22%20x2%3D%22210%22%20y2%3D%22220%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23FBBF24%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%23D97706%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%20%20%3ClinearGradient%20id%3D%22indigo%22%20x1%3D%2268%22%20y1%3D%2268%22%20x2%3D%22188%22%20y2%3D%22188%22%20gradientUnits%3D%22userSpaceOnUse%22%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%220%25%22%20stop-color%3D%22%23818CF8%22%2F%3E%0A%20%20%20%20%20%20%3Cstop%20offset%3D%22100%25%22%20stop-color%3D%22%234F46E5%22%2F%3E%0A%20%20%20%20%3C%2FlinearGradient%3E%0A%20%20%3C%2Fdefs%3E%0A%20%20%3Crect%20width%3D%22256%22%20height%3D%22256%22%20rx%3D%2256%22%20fill%3D%22url%28%23bg%29%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M%20196%2096%20A%2076%2076%200%201%200%20196%20160%22%20stroke%3D%22url%28%23amber%29%22%20stroke-width%3D%2214%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M%20184%20104%20A%2060%2060%200%201%200%20184%20152%22%20stroke%3D%22%23F8FAFC%22%20stroke-width%3D%2211%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M%20171%20112%20A%2044%2044%200%201%200%20171%20144%22%20stroke%3D%22url%28%23indigo%29%22%20stroke-width%3D%2211%22%20stroke-linecap%3D%22round%22%2F%3E%0A%20%20%3Ccircle%20cx%3D%22192%22%20cy%3D%22128%22%20r%3D%2224%22%20fill%3D%22url%28%23starGlow%29%22%2F%3E%0A%20%20%3Cpath%20d%3D%22M%20192%20108%20L%20196.5%20123.5%20L%20212%20128%20L%20196.5%20132.5%20L%20192%20148%20L%20187.5%20132.5%20L%20172%20128%20L%20187.5%20123.5%20Z%22%20fill%3D%22%23FFFBEB%22%2F%3E%0A%3C%2Fsvg%3E">
+<title>Canon — Personal Memory Infrastructure</title>
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%20256%20256%22%20fill%3D%22none%22%3E%3Crect%20width%3D%22256%22%20height%3D%22256%22%20rx%3D%2256%22%20fill%3D%22%23141416%22%2F%3E%3Cpath%20d%3D%22M%20190.4%2072.4%20A%2080%2080%200%201%200%20190.4%20183.6%22%20stroke%3D%22%23F5F5F7%22%20stroke-width%3D%2222%22%20stroke-linecap%3D%22butt%22%2F%3E%3Crect%20x%3D%22106%22%20y%3D%2298%22%20width%3D%2258%22%20height%3D%2214%22%20rx%3D%222%22%20fill%3D%22%23F5F5F7%22%2F%3E%3Crect%20x%3D%2288%22%20y%3D%22121%22%20width%3D%2276%22%20height%3D%2214%22%20rx%3D%222%22%20fill%3D%22%23F5F5F7%22%2F%3E%3Crect%20x%3D%22120%22%20y%3D%22144%22%20width%3D%2244%22%20height%3D%2214%22%20rx%3D%222%22%20fill%3D%22%23F5F5F7%22%2F%3E%3Crect%20x%3D%22178%22%20y%3D%2298%22%20width%3D%2216%22%20height%3D%2260%22%20rx%3D%223%22%20fill%3D%22%230A84FF%22%2F%3E%3C%2Fsvg%3E">
 <link rel="alternate icon" href="/favicon.ico">
 <style>
-:root{color-scheme:dark;--bg:#0b0f17;--rail:#0e131e;--card:#131926;--raised:#171f2f;--line:#252e40;--line-soft:#1f2738;--text:#f1f1f8;--muted:#a4aec2;--dim:#8592ab;--amber:#f59e0b;--amber-text:#ffc36b;--indigo:#818cf8;--green:#5ee5af;--red:#ff9a9e;--radius:15px;font-family:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;font-size:14px}
-*{box-sizing:border-box}body{margin:0;color:var(--text);background:radial-gradient(ellipse at 80% -12%,#1c203a 0%,transparent 43%),var(--bg);min-height:100vh}button,input,select,textarea{font:inherit}button{cursor:pointer}a{color:inherit}button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:2px solid var(--indigo);outline-offset:3px}button:disabled{opacity:.55;cursor:wait}.icon{width:18px;height:18px;display:inline-block;flex:none;vertical-align:middle}.layout{display:grid;grid-template-columns:232px minmax(0,1fr);min-height:100vh}.rail{padding:28px 17px 18px;border-right:1px solid var(--line);background:var(--rail);position:sticky;top:0;height:100dvh;display:flex;flex-direction:column}.brand{display:flex;align-items:center;gap:11px;text-decoration:none;padding:0 10px;margin-bottom:32px}.brand-mark{width:40px;height:40px;border:1px solid #6a4825;border-radius:12px;background:linear-gradient(145deg,#422b1a,#1c1d28);display:grid;place-items:center}.brand-mark svg{width:100%;height:100%;border-radius:11px}.brand strong{font-size:20px;letter-spacing:-.045em;display:block}.brand small{color:var(--dim);font-size:11px;font-weight:600}.nav{display:grid;gap:5px}.nav button{display:flex;align-items:center;gap:10px;border:1px solid transparent;color:var(--muted);background:none;text-align:left;border-radius:9px;padding:10px 11px;white-space:nowrap}.nav button:hover{background:#1a2334;color:var(--text)}.nav button[aria-current=true]{color:#ffe1ad;background:#2a241e;border-color:#453323}.nav button[aria-current=true] .icon{color:var(--amber)}.rail-links{margin-top:20px;padding:14px 10px 0;border-top:1px solid var(--line-soft);display:grid;gap:6px}.rail-links small{color:var(--dim);font-size:10.5px;font-weight:650;letter-spacing:.04em;text-transform:uppercase;margin-bottom:2px}.rail-links a{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 9px;border-radius:8px;text-decoration:none;color:var(--muted);font-size:12px;border:1px solid transparent}.rail-links a:hover{background:#172031;color:var(--text);border-color:var(--line)}.rail-links a span{display:inline-flex;align-items:center;gap:8px}.rail-links .icon{width:14px;height:14px}.rail-footer{margin-top:auto;padding:12px 10px 0;border-top:1px solid var(--line-soft);display:grid;gap:12px}.connection{display:flex;align-items:center;gap:8px;text-align:left;padding:0;color:var(--muted);background:none;border:0}.dot{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 10px #5ee5af65;flex:none}.dot.demo{background:var(--amber);box-shadow:0 0 10px #f59e0b75}.dot.offline{background:var(--red);box-shadow:none}.languages{display:flex;background:#0b1019;border:1px solid var(--line);border-radius:8px;padding:3px;width:max-content}.languages button{padding:5px 8px;border:0;border-radius:5px;background:none;color:var(--dim);font-size:11px;font-weight:650}.languages button[aria-pressed=true]{color:var(--text);background:#273044}main{width:100%;max-width:1510px;margin:0 auto;padding:0 clamp(19px,4.3vw,68px) 52px}.top{display:flex;justify-content:space-between;gap:14px;align-items:center;min-height:68px;padding:10px 0;border-bottom:1px solid var(--line-soft);color:var(--muted);font-size:12px;flex-wrap:wrap}.top-meta{display:flex;align-items:center;gap:9px;min-width:0;flex-wrap:wrap}.owner{display:flex;align-items:center;gap:8px;min-width:0}.owner code{overflow:hidden;text-overflow:ellipsis;max-width:160px;color:#e6eaf7}.eco-bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap}.eco-pill{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:8px;border:1px solid var(--line);background:#141c2b;color:#d6ddef;text-decoration:none;font-size:11.5px;font-weight:600;transition:background .15s,border-color .15s}.eco-pill:hover{background:#1e2940;border-color:#3b4b6b;color:#fff}.eco-pill .icon{width:14px;height:14px;color:var(--amber-text)}.rev,.tag,.chip{white-space:nowrap;border:1px solid var(--line);background:#171f30;color:#c2cae1;padding:4px 8px;border-radius:6px;font-size:11px;line-height:1.35}.rev{font-variant-numeric:tabular-nums;color:#d1d5fb}.banner{margin:18px 0 0;display:flex;gap:10px;align-items:center;line-height:1.55;padding:10px 13px;border:1px solid #614722;border-radius:9px;background:#2a2119;color:#ffd28d;font-size:12px}.banner.error{background:#322229;border-color:#74454d;color:var(--red)}[hidden]{display:none!important}
-.hero{margin:20px 0 6px;padding:24px 26px;border-radius:18px;border:1px solid #313d58;background:radial-gradient(ellipse at 92% 0%,#2b2438 0%,transparent 48%),radial-gradient(ellipse at 12% 100%,#1b2340 0%,transparent 52%),linear-gradient(155deg,#151c2c,#101521);display:grid;gap:18px;box-shadow:0 16px 46px #00000042}.hero-eyebrow{display:flex;align-items:center;gap:8px;flex-wrap:wrap}.hero-badge{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;background:#2d2318;border:1px solid #664925;color:#ffd48f;font-size:11px;font-weight:650;letter-spacing:.02em}.hero-subbadge{padding:4px 9px;border-radius:999px;background:#192136;border:1px solid #313e61;color:#c6d0f5;font-size:11px;font-weight:600}.hero-grid{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(300px,.88fr);gap:22px;align-items:center}.hero-copy h2{margin:0;font-size:clamp(22px,2.55vw,32px);letter-spacing:-.04em;line-height:1.15;font-weight:700;color:#f8f9fc}.hero-copy p{margin:10px 0 0;color:var(--muted);font-size:13.5px;line-height:1.58;max-width:66ch}.hero-ctas{margin-top:16px;display:flex;flex-wrap:wrap;gap:8px}.hero-ctas a{text-decoration:none}.install-box{border:1px solid #2d3952;border-radius:13px;background:#0d121d;padding:13px 14px;display:grid;gap:10px}.install-tabs{display:flex;flex-wrap:wrap;gap:5px}.install-tabs button{padding:5px 9px;border-radius:7px;border:1px solid #242f45;background:#141c2c;color:var(--muted);font-size:11px;font-weight:620}.install-tabs button:hover{color:var(--text);background:#1b263b}.install-tabs button[aria-pressed=true]{background:#2e2419;border-color:#6b4b25;color:#ffd596}.install-cmd{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border-radius:9px;background:#090d15;border:1px solid #232d42}.install-cmd code{font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:12px;color:#ffe4b5;overflow-wrap:anywhere;line-height:1.45}.install-hint{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--dim);font-size:11.5px;line-height:1.45}.hero-foot{padding-top:13px;border-top:1px solid #222c40;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--dim);font-size:12px}
-.heading{margin:26px 0 22px;display:flex;justify-content:space-between;align-items:end;gap:16px}.heading h1{font-size:clamp(30px,3.8vw,46px);letter-spacing:-.052em;line-height:1.05;margin:0;font-weight:690}.heading p{color:var(--muted);margin:8px 0 0;line-height:1.5}.button{border:1px solid #344057;background:#1a2233;color:var(--text);padding:8px 12px;border-radius:8px;display:inline-flex;align-items:center;justify-content:center;gap:7px;line-height:1.25;white-space:nowrap;font-weight:620;font-size:12px;text-decoration:none}.button:hover{background:#27334a}.button.primary{border-color:#ffbb52;background:#ffb641;color:#241704;box-shadow:0 3px 15px #f59e0b26}.button.primary:hover{background:#ffcb74}.button.subtle{background:#141b2a;border-color:#2a354b;color:#cfd6ea}.button.subtle:hover{background:#1e283d;color:#fff}.button.icon-only{padding:6px;color:var(--muted);background:transparent;border-color:transparent}.button.icon-only:hover{color:var(--text);background:#28344a}.button.icon-only .icon{width:16px;height:16px}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px;margin:0 0 22px}.stat{background:linear-gradient(145deg,#181f2e,#111722);border:1px solid var(--line);border-radius:var(--radius);padding:14px 16px;min-width:0}.stat-header{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:12px}.stat-header .icon{color:var(--indigo);width:16px;height:16px}.stat strong{display:block;font-size:27px;font-variant-numeric:tabular-nums;letter-spacing:-.045em;margin-top:5px}.split{display:grid;grid-template-columns:minmax(0,1fr) minmax(250px,.43fr);align-items:start;gap:18px}.panel{border:1px solid var(--line);border-radius:var(--radius);background:var(--card);min-width:0;overflow:hidden}.panel-head{padding:17px 17px 13px;display:flex;align-items:center;justify-content:space-between;gap:10px}.panel-head h2,.lab h2{margin:0;font-size:16px;letter-spacing:-.02em}.toolbar{padding:0 17px 13px;display:grid;gap:11px}.filters{display:flex;flex-wrap:wrap;gap:6px}.filters button{background:#121a29;border:1px solid var(--line);color:var(--muted);border-radius:7px;padding:5px 8px;font-size:11px}.filters button[aria-pressed=true]{background:#302518;color:#ffd28d;border-color:#694822}.search-box{display:flex;align-items:center;gap:8px;border:1px solid #303b50;background:#0c121e;border-radius:8px;padding:0 10px;color:var(--dim)}.search-box input{width:100%;background:transparent;border:0;color:var(--text);padding:8px 0;outline:none}.search-box:focus-within{outline:2px solid var(--indigo);outline-offset:2px}.search-box input:focus-visible{outline:0}.search-box input::placeholder{color:var(--dim)}.rule-list{display:grid;gap:8px;padding:0 13px 13px}.rule{padding:11px 12px;background:#151d2c;border:1px solid #283246;border-radius:10px;min-width:0}.rule.inactive{background:#121823}.rule.inactive .rule-text{color:var(--muted)}.rule-top,.rule-foot{display:flex;align-items:center;justify-content:space-between;gap:8px}.rule-foot{margin-top:9px;color:var(--dim);font-size:11px}.rule-text{font-weight:600;line-height:1.46;overflow-wrap:anywhere;margin:8px 0 0;white-space:pre-wrap}.rule-meta,.condition{color:var(--muted);font-size:12px;line-height:1.42;overflow-wrap:anywhere;margin:4px 0 0}.rule-actions,.rule-tags{display:flex;flex-wrap:wrap;gap:5px;align-items:center}.tag.global{color:#ffd38c;background:#2d251e;border-color:#523d29}.tag.coding,.tag.apps{color:#c2c6ff;background:#23274a;border-color:#3c4481}.tag.research,.tag.life{color:#94e7d4;background:#153433;border-color:#2a5551}.tag.writing{color:#f7b4db;background:#38263d;border-color:#674364}.chip.conflict{color:#ffb9a5;background:#422820;border-color:#704234}.chip.reverted{color:#a6d4ff;background:#1b304c;border-color:#37594d}.chip.pending{color:#d2d7ef}.switch{width:27px;height:16px;border-radius:12px;border:1px solid #505c72;padding:2px;background:#222c3e;position:relative}.switch:before{content:"";width:10px;height:10px;border-radius:50%;background:#9eacca;position:absolute;top:2px;left:2px}.switch[aria-checked=true]{border-color:#775826;background:#65451d}.switch[aria-checked=true]:before{left:13px;background:#ffb641}
-.activity{padding:0 15px 12px;display:grid}.activity article{display:grid;grid-template-columns:30px 1fr;align-items:start;gap:8px;padding:10px 0;border-top:1px solid var(--line-soft)}.activity article:first-child{border-top:0}.activity-icon,.agent-icon{display:grid;place-items:center;width:30px;height:30px;border-radius:8px;border:1px solid #3c4779;background:#24294a;color:#abb6ff}.activity-icon.amber{color:#ffd38b;background:#36291e;border-color:#66492b}.activity-icon .icon{width:15px;height:15px}.activity strong{display:block;font-size:12px;overflow-wrap:anywhere;margin-bottom:3px}.activity small{font-size:11px;color:var(--dim);line-height:1.45}.link{background:none;border:0;color:#b3bbff;font-size:11px;padding:3px;text-align:right;white-space:nowrap}.link:hover{text-decoration:underline}.empty{color:var(--muted);padding:18px;line-height:1.6;text-align:center}.full-list{display:grid;gap:12px}.commit{padding:15px 16px;display:grid;gap:8px}.commit-title{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.commit-title h2{font-size:15px;margin:0 0 5px}.commit-meta{display:flex;gap:7px;align-items:center;flex-wrap:wrap;color:var(--dim);font-size:11px}.commit p{margin:0;color:var(--muted);overflow-wrap:anywhere;line-height:1.45}.conflict-box{color:#ffd0aa;background:#2e231f;border:1px solid #624033;border-radius:8px;padding:8px 10px;line-height:1.5;font-size:12px;overflow-wrap:anywhere}.commit details{border-top:1px solid var(--line-soft);padding-top:7px;color:var(--muted);font-size:12px}.commit summary{cursor:pointer}.commit details ul{margin:8px 0 2px;padding-left:19px;overflow-wrap:anywhere}.commit details li{margin:5px 0}
-.agent-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:18px}.agent-card{padding:15px;display:grid;gap:10px;align-content:space-between}.agent-title{display:flex;align-items:center;justify-content:space-between;gap:8px}.agent-title-left{display:flex;align-items:center;gap:9px}.agent-title h2{margin:0;font-size:14px}.agent-card p{color:var(--muted);margin:0;font-size:12px;line-height:1.48}.agent-snippet{padding:8px 10px;border-radius:8px;background:#0c111c;border:1px solid #222c40;font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,monospace;font-size:11px;color:#dfe5f7;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.agent-setup{display:flex;align-items:center;gap:6px;flex-wrap:wrap}.table-scroll{overflow:auto}.agent-table{border-collapse:collapse;width:100%;text-align:left;font-size:12px;white-space:nowrap}.agent-table th,.agent-table td{padding:11px 16px;border-top:1px solid var(--line-soft)}.agent-table th{font-weight:600;color:var(--dim)}.agent-table td{color:var(--muted)}.agent-table td:first-child{color:var(--text)}.lab{padding:19px;margin-bottom:16px;background:radial-gradient(ellipse at 90% 0%,#23274a,transparent 53%),var(--card)}.lab-top{display:flex;justify-content:space-between;gap:12px;align-items:center}.lab p{color:var(--muted);font-size:12px;line-height:1.5;margin:7px 0 0}.lab-metrics{margin:14px 0 0;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.lab-metrics div{border:1px solid var(--line);border-radius:8px;padding:9px;background:#111827}.lab-metrics small{display:block;color:var(--dim);font-size:11px}.lab-metrics strong{display:block;margin-top:4px;font-size:17px;font-variant-numeric:tabular-nums}.lab-grid{display:grid;grid-template-columns:repeat(16,1fr);gap:5px;margin:15px 0 4px}.lab-grid span{height:22px;border-radius:4px;border:1px solid #33415d;background:#1d2840}.lab-grid span.pending{animation:pulse 1s ease infinite;border-color:#626eaf}.lab-grid span.merged{background:#24475a;border-color:#4ba6bc}.lab-grid span.already_processed{background:#343460;border-color:#8288ed}.lab-grid span.merged_with_conflict{background:#633e25;border-color:#d48940}.lab-grid span.failed{background:#682e45;border-color:#ff8494}@keyframes pulse{50%{opacity:.48}}.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:11px;color:var(--dim);margin-top:8px}.legend span::before{content:"";display:inline-block;width:7px;height:7px;border-radius:2px;background:var(--key);margin-right:5px}.lab-result{display:grid;gap:5px;margin-top:12px;color:var(--muted);font-size:12px}.lab-result ul{margin:1px 0 0;padding-left:18px}.exports{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:18px}
-dialog{color:var(--text);width:min(480px,calc(100% - 28px));padding:20px;border:1px solid #3b4865;border-radius:14px;background:#171e2d;box-shadow:0 20px 90px #000a}dialog::backdrop{background:#070a12bd}.dialog-head,.dialog-actions{display:flex;align-items:center;justify-content:space-between;gap:8px}.dialog-head h2{margin:0;font-size:19px}.dialog-actions{justify-content:flex-end;margin-top:14px}.fields{display:grid;gap:10px;margin:15px 0}.fields label{display:grid;gap:5px;color:var(--muted);font-size:12px}.fields input,.fields textarea{padding:8px 10px;background:#0f1523;border:1px solid #33405a;color:var(--text);border-radius:7px;width:100%}.fields textarea{resize:vertical;min-height:78px}.fields .pair{display:grid;grid-template-columns:1fr 1fr;gap:9px}.toast{position:fixed;bottom:18px;right:18px;z-index:2;max-width:min(460px,calc(100% - 36px));color:var(--text);background:#233249;border:1px solid #526184;border-radius:9px;padding:11px 14px;box-shadow:0 10px 35px #0008;font-size:13px}.toast.error{background:#412635;border-color:#8c4a63}
-@media(max-width:1120px){.layout{grid-template-columns:192px minmax(0,1fr)}.rail{padding-left:12px;padding-right:12px}.hero-grid{grid-template-columns:1fr}.split{grid-template-columns:minmax(0,1fr) minmax(205px,.44fr)}.agent-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:830px){.split{grid-template-columns:1fr}.layout{grid-template-columns:1fr}.rail{position:static;height:auto;border-right:0;border-bottom:1px solid var(--line);display:grid;grid-template-columns:1fr auto;gap:10px;padding:12px 16px 8px}.brand{margin:0;padding:0}.brand-mark{width:36px;height:36px}.nav{grid-row:2;grid-column:1/-1;display:flex;overflow:auto}.nav button{padding:7px 9px;font-size:12px}.rail-links{display:none}.rail-footer{padding:0;border:0;display:flex;align-items:center;gap:9px}.connection{font-size:11px}.heading{margin-top:20px}.hero{padding:18px}}
-@media(max-width:540px){main{padding-inline:12px}.rail{padding-inline:12px}.heading{align-items:flex-start}.heading p{font-size:12px}.heading .button{padding:8px;margin-top:2px}.stats{gap:6px;margin-bottom:13px}.stat{padding:9px 8px}.stat strong{font-size:22px}.stat-header{font-size:10px}.stat-header .icon{display:none}.agent-grid{grid-template-columns:1fr;gap:8px}.agent-card{padding:12px}.lab{padding:13px}.lab-top{align-items:start;flex-direction:column}.lab-metrics{grid-template-columns:repeat(2,1fr)}.lab-grid{grid-template-columns:repeat(8,1fr)}.nav button .icon{width:15px;height:15px}.rule-foot{align-items:flex-start}.rule-actions{justify-content:flex-end}}
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;scroll-behavior:auto!important}}
+:root {
+  color-scheme: light;
+  --canvas: #ffffff;
+  --surface-soft: #f5f5f7;
+  --surface-pearl: #fafafc;
+  --surface-hover: #efeff4;
+  --surface-glass: rgba(255, 255, 255, 0.84);
+  --ink: #1d1d1f;
+  --ink-secondary: #515154;
+  --ink-tertiary: #86868b;
+  --primary: #0066cc;
+  --primary-hover: #0071e3;
+  --primary-soft: rgba(0, 102, 204, 0.08);
+  --on-primary: #ffffff;
+  --hairline: rgba(0, 0, 0, 0.08);
+  --hairline-strong: rgba(0, 0, 0, 0.14);
+  --danger: #c9342b;
+  --danger-soft: #fff4f3;
+  --success: #1d7d46;
+  --success-soft: #f1f9f4;
+  --radius-sm: 10px;
+  --radius-md: 14px;
+  --radius-lg: 20px;
+  --radius-xl: 24px;
+  --radius-pill: 9999px;
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Inter", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
+  --font-mono: "SF Mono", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.65;
+  -webkit-font-smoothing: antialiased;
+}
+
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: none; background: none; }
+button:disabled { opacity: 0.52; cursor: wait; }
+a { color: var(--primary); text-decoration: none; }
+a:hover { text-decoration: underline; text-underline-offset: 3px; }
+:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 4px rgba(0, 102, 204, 0.18);
+}
+
+.container {
+  max-width: 1060px;
+  margin: 0 auto;
+  padding: 0 32px;
+}
+
+.icon {
+  width: 16px;
+  height: 16px;
+  display: inline-block;
+  vertical-align: middle;
+  flex: none;
+}
+
+/* Sticky Glass Header */
+.site-header {
+  position: sticky;
+  top: 0;
+  z-index: 30;
+  height: 56px;
+  background: var(--surface-glass);
+  backdrop-filter: saturate(180%) blur(20px);
+  -webkit-backdrop-filter: saturate(180%) blur(20px);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.header-inner {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--ink);
+  font-size: 16px;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+.brand:hover { text-decoration: none; color: var(--ink); }
+.brand-mark {
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  overflow: hidden;
+  display: block;
+  flex: none;
+}
+.brand-mark svg { width: 100%; height: 100%; display: block; }
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.site-nav {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+}
+
+.site-nav a {
+  color: var(--ink-secondary);
+  font-size: 13.5px;
+  font-weight: 400;
+  text-decoration: none;
+  transition: color 0.15s ease;
+}
+.site-nav a:hover { color: var(--ink); text-decoration: none; }
+
+.lang-toggle {
+  display: inline-flex;
+  background: var(--surface-soft);
+  border-radius: var(--radius-pill);
+  padding: 3px;
+  gap: 2px;
+}
+.lang-toggle button {
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+}
+.lang-toggle button[aria-pressed="true"] {
+  background: var(--canvas);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+/* Pill Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 11px 22px;
+  border-radius: var(--radius-pill);
+  font-size: 14.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color 0.16s ease, color 0.16s ease;
+}
+.btn:hover { text-decoration: none; }
+.btn-sm { padding: 8px 16px; font-size: 13px; }
+.btn-primary { background: var(--primary); color: var(--on-primary); }
+.btn-primary:hover { background: var(--primary-hover); color: var(--on-primary); }
+.btn-secondary { background: var(--surface-soft); color: var(--ink); }
+.btn-secondary:hover { background: var(--surface-hover); color: var(--ink); }
+.btn-white { background: var(--canvas); color: var(--ink); }
+.btn-white:hover { background: var(--surface-hover); color: var(--ink); }
+.btn-danger { background: var(--danger-soft); color: var(--danger); }
+.btn-danger:hover { background: #fde6e4; }
+
+/* Hero */
+.hero {
+  padding: 84px 0 56px;
+}
+
+.eyebrow {
+  margin: 0 0 14px;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-tertiary);
+  letter-spacing: 0.01em;
+}
+
+.hero h1 {
+  margin: 0 0 22px;
+  font-size: clamp(38px, 5vw, 56px);
+  font-weight: 700;
+  line-height: 1.07;
+  letter-spacing: -0.032em;
+  color: var(--ink);
+  max-width: 860px;
+  text-wrap: balance;
+}
+
+.lead {
+  margin: 0 0 32px;
+  font-size: clamp(18px, 2vw, 21px);
+  line-height: 1.6;
+  letter-spacing: -0.01em;
+  color: var(--ink-secondary);
+  max-width: 710px;
+}
+
+/* Zero-Config Install Panel */
+.install-hero {
+  background: var(--surface-soft);
+  border-radius: var(--radius-lg);
+  padding: 22px 26px;
+  display: grid;
+  gap: 14px;
+  max-width: 780px;
+}
+
+.install-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  background: var(--canvas);
+  border-radius: var(--radius-md);
+  padding: 12px 14px 12px 18px;
+  flex-wrap: wrap;
+}
+
+.install-bar code {
+  font-family: var(--font-mono);
+  font-size: 14.5px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+
+.install-bar code .prompt {
+  color: var(--primary);
+  user-select: none;
+  margin-right: 8px;
+  font-weight: 600;
+}
+
+.install-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.install-note {
+  margin: 0;
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: var(--ink-secondary);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.install-links {
+  display: inline-flex;
+  align-items: center;
+  gap: 18px;
+  font-size: 13.5px;
+  font-weight: 500;
+}
+
+/* Sections */
+.section {
+  padding: 0 0 80px;
+}
+.section-divider {
+  padding-top: 72px;
+  border-top: 1px solid var(--hairline);
+}
+
+.section-head {
+  margin-bottom: 32px;
+  max-width: 700px;
+}
+.section-head h2 {
+  margin: 0 0 10px;
+  font-size: clamp(25px, 3vw, 33px);
+  font-weight: 600;
+  line-height: 1.16;
+  letter-spacing: -0.022em;
+  color: var(--ink);
+}
+.section-head p {
+  margin: 0;
+  font-size: 16.5px;
+  line-height: 1.65;
+  color: var(--ink-secondary);
+}
+
+/* Interactive Scenario Stage */
+.stage-shell {
+  background: var(--surface-soft);
+  border-radius: var(--radius-xl);
+  padding: 28px;
+  display: grid;
+  gap: 22px;
+}
+
+.pill-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.pill-tabs button {
+  padding: 9px 18px;
+  border-radius: var(--radius-pill);
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  background: transparent;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.pill-tabs button:hover {
+  background: var(--surface-hover);
+  color: var(--ink);
+}
+.pill-tabs button[aria-selected="true"],
+.pill-tabs button[aria-pressed="true"] {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.sub-pills {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.sub-pills button {
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 13px;
+  font-weight: 500;
+  color: var(--ink-secondary);
+  background: var(--canvas);
+}
+.sub-pills button:hover { color: var(--ink); }
+.sub-pills button[aria-pressed="true"] {
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-weight: 600;
+}
+
+.stage-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+  gap: 20px;
+  align-items: stretch;
+}
+
+.stage-card {
+  background: var(--canvas);
+  border-radius: var(--radius-lg);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.stage-card h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+.stage-card p {
+  margin: 6px 0 0;
+  font-size: 14.5px;
+  line-height: 1.6;
+  color: var(--ink-secondary);
+}
+
+.flow-list {
+  display: grid;
+  gap: 10px;
+}
+
+.flow-item {
+  background: var(--surface-soft);
+  border-radius: var(--radius-md);
+  padding: 13px 15px;
+  display: grid;
+  gap: 4px;
+}
+.flow-item.muted-item { opacity: 0.48; }
+.flow-item-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-tertiary);
+}
+.flow-item-top .status-ok { color: var(--primary); }
+.flow-item-top .status-due { color: var(--success); }
+.flow-item-top .status-blocked { color: var(--ink-tertiary); }
+.flow-item strong {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  line-height: 1.4;
+}
+
+.code-preview {
+  background: var(--surface-soft);
+  border-radius: var(--radius-md);
+  padding: 16px 18px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  margin: 0;
+}
+
+/* 2-Column Moat Tiles */
+.tile-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+.tile {
+  background: var(--surface-soft);
+  border-radius: var(--radius-lg);
+  padding: 32px;
+  display: grid;
+  gap: 10px;
+  align-content: start;
+}
+.tile-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--primary);
+}
+.tile h3 {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+}
+.tile p {
+  margin: 0;
+  font-size: 15.5px;
+  line-height: 1.68;
+  color: var(--ink-secondary);
+}
+
+/* Interactive Sandbox & Live Workspace */
+.workspace-shell {
+  background: var(--surface-soft);
+  border-radius: var(--radius-xl);
+  padding: 28px;
+  display: grid;
+  gap: 22px;
+}
+
+.ws-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  flex-wrap: wrap;
+}
+
+.ws-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+  color: var(--ink-secondary);
+  flex-wrap: wrap;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+  display: inline-block;
+}
+.dot.live { background: var(--success); }
+.dot.offline { background: var(--danger); }
+
+.mono-tag {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--canvas);
+  color: var(--ink-secondary);
+  padding: 4px 10px;
+  border-radius: var(--radius-pill);
+}
+
+.ws-controls {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.ws-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 0.85fr);
+  gap: 20px;
+  align-items: start;
+}
+
+.ws-panel {
+  background: var(--canvas);
+  border-radius: var(--radius-lg);
+  padding: 22px;
+  display: grid;
+  gap: 16px;
+}
+
+.ws-panel-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.ws-panel-head h3 {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.015em;
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface-soft);
+  border-radius: 12px;
+  padding: 10px 14px;
+  color: var(--ink-tertiary);
+}
+.search-field input {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--ink);
+  font-size: 14.5px;
+  outline: none;
+}
+
+.rule-rows {
+  display: grid;
+}
+.rule-row {
+  padding: 16px 0;
+  border-top: 1px solid var(--hairline);
+  display: grid;
+  gap: 8px;
+}
+.rule-row:first-child { border-top: none; padding-top: 4px; }
+.rule-row.inactive { opacity: 0.52; }
+
+.rule-meta-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.badge-group {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.soft-pill {
+  font-size: 12px;
+  font-weight: 500;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-soft);
+  color: var(--ink-secondary);
+}
+.soft-pill.blue { background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+.soft-pill.due { background: var(--success-soft); color: var(--success); font-weight: 600; }
+.soft-pill.warn { background: var(--danger-soft); color: var(--danger); font-weight: 600; }
+
+.rule-body {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--ink);
+  line-height: 1.52;
+  overflow-wrap: anywhere;
+}
+.rule-cond {
+  margin: 0;
+  font-size: 13px;
+  color: var(--ink-tertiary);
+}
+
+.row-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.text-btn {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--ink-tertiary);
+  padding: 4px 8px;
+  border-radius: 8px;
+}
+.text-btn:hover { background: var(--surface-soft); color: var(--ink); }
+.text-btn.primary-text { color: var(--primary); }
+
+/* Switch */
+.switch {
+  width: 34px;
+  height: 20px;
+  border-radius: var(--radius-pill);
+  background: #d2d2d7;
+  position: relative;
+  transition: background-color 0.16s ease;
+}
+.switch::after {
+  content: "";
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--canvas);
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  transition: transform 0.16s ease;
+}
+.switch[aria-checked="true"] { background: var(--primary); }
+.switch[aria-checked="true"]::after { transform: translateX(14px); }
+
+/* Commits & Lab */
+.commit-list { display: grid; gap: 12px; }
+.commit-card {
+  background: var(--canvas);
+  border-radius: var(--radius-lg);
+  padding: 20px 22px;
+  display: grid;
+  gap: 10px;
+}
+.commit-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.commit-top strong { font-size: 15.5px; }
+.conflict-callout {
+  background: var(--danger-soft);
+  color: var(--danger);
+  border-radius: 12px;
+  padding: 10px 14px;
+  font-size: 13px;
+}
+
+.lab-grid {
+  display: grid;
+  grid-template-columns: repeat(16, 1fr);
+  gap: 6px;
+}
+.lab-grid span {
+  height: 22px;
+  border-radius: 6px;
+  background: var(--surface-soft);
+  transition: background-color 0.2s ease;
+}
+.lab-grid span.pending { background: rgba(0, 102, 204, 0.22); }
+.lab-grid span.merged { background: var(--primary); }
+.lab-grid span.already_processed { background: #6e6e73; }
+.lab-grid span.merged_with_conflict { background: #d97706; }
+.lab-grid span.failed { background: var(--danger); }
+
+.lab-ledger {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--hairline);
+}
+.lab-ledger small { display: block; font-size: 12.5px; color: var(--ink-tertiary); }
+.lab-ledger strong { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+/* Hairline Specification & Integration Ledgers */
+.section-split {
+  display: grid;
+  grid-template-columns: minmax(0, 0.38fr) minmax(0, 0.62fr);
+  gap: 40px;
+  align-items: start;
+}
+.split-head h2 {
+  margin: 0 0 10px;
+  font-size: clamp(24px, 2.8vw, 30px);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+.split-head p {
+  margin: 0;
+  font-size: 15.5px;
+  color: var(--ink-secondary);
+  line-height: 1.65;
+}
+
+.spec-ledger {
+  margin: 0;
+  border-top: 1px solid var(--hairline);
+}
+.spec-row {
+  display: grid;
+  grid-template-columns: 190px minmax(0, 1fr);
+  gap: 20px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--hairline);
+  align-items: baseline;
+}
+.spec-row dt {
+  font-size: 14px;
+  color: var(--ink-tertiary);
+  font-weight: 500;
+}
+.spec-row dd {
+  margin: 0;
+  font-size: 15px;
+  color: var(--ink);
+  font-weight: 500;
+  line-height: 1.55;
+  overflow-wrap: anywhere;
+}
+.spec-row dd code {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  background: var(--surface-soft);
+  padding: 4px 9px;
+  border-radius: 8px;
+}
+
+.channel-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--hairline);
+  flex-wrap: wrap;
+}
+.channel-copy { display: grid; gap: 3px; }
+.channel-copy strong { font-size: 15.5px; color: var(--ink); }
+.channel-copy span { font-size: 13.5px; color: var(--ink-secondary); }
+.channel-cmd {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.channel-cmd code {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  background: var(--surface-soft);
+  padding: 7px 12px;
+  border-radius: var(--radius-pill);
+  color: var(--ink);
+}
+
+/* Dialogs */
+dialog {
+  width: min(480px, calc(100% - 32px));
+  border: none;
+  border-radius: var(--radius-xl);
+  background: var(--canvas);
+  color: var(--ink);
+  padding: 28px;
+  box-shadow: 0 24px 70px rgba(0, 0, 0, 0.16);
+}
+dialog::backdrop {
+  background: rgba(29, 29, 31, 0.32);
+  backdrop-filter: blur(4px);
+}
+.dialog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 18px;
+}
+.dialog-head h2 { margin: 0; font-size: 20px; letter-spacing: -0.02em; }
+.fields { display: grid; gap: 13px; }
+.fields label { display: grid; gap: 6px; font-size: 13px; font-weight: 500; color: var(--ink-secondary); }
+.fields input, .fields textarea, .fields select {
+  width: 100%;
+  border: 1px solid transparent;
+  background: var(--surface-soft);
+  border-radius: 12px;
+  padding: 11px 14px;
+  font-size: 14.5px;
+  color: var(--ink);
+}
+.fields input:focus, .fields textarea:focus, .fields select:focus {
+  background: var(--canvas);
+  border-color: var(--primary);
+  box-shadow: 0 0 0 4px rgba(0, 102, 204, 0.14);
+  outline: none;
+}
+.fields textarea { min-height: 82px; resize: vertical; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.dialog-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+
+/* Footer */
+.site-footer {
+  background: var(--surface-soft);
+  padding: 36px 0;
+  font-size: 13.5px;
+  color: var(--ink-tertiary);
+}
+.footer-inner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+.footer-links { display: flex; gap: 20px; flex-wrap: wrap; }
+.footer-links a { color: var(--ink-secondary); }
+.footer-links a:hover { color: var(--ink); }
+
+.toast {
+  position: fixed;
+  bottom: 22px;
+  right: 22px;
+  z-index: 50;
+  background: var(--ink);
+  color: var(--on-primary);
+  padding: 11px 18px;
+  border-radius: var(--radius-pill);
+  font-size: 13.5px;
+  font-weight: 500;
+}
+.toast.error { background: var(--danger); }
+
+.empty-note {
+  padding: 20px 0;
+  color: var(--ink-tertiary);
+  font-size: 14.5px;
+}
+
+.install-hero, .stage-shell, .workspace-shell, .ws-panel, .flow-list, .flow-item, .rule-rows, .rule-row, .tile, .commit-list, .commit-card {
+  grid-template-columns: minmax(0, 1fr);
+  min-width: 0;
+}
+
+@media (max-width: 860px) {
+  .container { padding: 0 20px; }
+  .site-nav { display: none; }
+  .header-right { gap: 10px; }
+  .hero { padding: 52px 0 36px; }
+  .install-hero, .stage-shell, .workspace-shell { padding: 18px; min-width: 0; }
+  .stage-card, .tile, .ws-panel { padding: 18px; min-width: 0; }
+  .stage-grid, .tile-grid, .ws-grid, .section-split { grid-template-columns: minmax(0, 1fr); }
+  .spec-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+  .lab-ledger { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lab-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
+  .pair { grid-template-columns: minmax(0, 1fr); }
+}
+
+@media (max-width: 480px) {
+  .header-right > .btn { display: none; }
+}
 </style>
 </head>
 <body>
-<div class="layout">
-<aside class="rail">
-<a class="brand" href="#memory" aria-label="Canon"><span class="brand-mark"><svg aria-hidden="true" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" fill="none">
-  <defs>
-    <radialGradient id="bg" cx="50%" cy="50%" r="65%">
-      <stop offset="0%" stop-color="#131926"/>
-      <stop offset="100%" stop-color="#0B0F17"/>
-    </radialGradient>
-    <radialGradient id="starGlow" cx="50%" cy="50%" r="50%">
-      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="1"/>
-      <stop offset="45%" stop-color="#FDE68A" stop-opacity="0.85"/>
-      <stop offset="100%" stop-color="#F59E0B" stop-opacity="0"/>
-    </radialGradient>
-    <linearGradient id="amber" x1="36" y1="36" x2="210" y2="220" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#FBBF24"/>
-      <stop offset="100%" stop-color="#D97706"/>
-    </linearGradient>
-    <linearGradient id="indigo" x1="68" y1="68" x2="188" y2="188" gradientUnits="userSpaceOnUse">
-      <stop offset="0%" stop-color="#818CF8"/>
-      <stop offset="100%" stop-color="#4F46E5"/>
-    </linearGradient>
-  </defs>
-  <rect width="256" height="256" rx="56" fill="url(#bg)"/>
-  <path d="M 196 96 A 76 76 0 1 0 196 160" stroke="url(#amber)" stroke-width="14" stroke-linecap="round"/>
-  <path d="M 184 104 A 60 60 0 1 0 184 152" stroke="#F8FAFC" stroke-width="11" stroke-linecap="round"/>
-  <path d="M 171 112 A 44 44 0 1 0 171 144" stroke="url(#indigo)" stroke-width="11" stroke-linecap="round"/>
-  <circle cx="192" cy="128" r="24" fill="url(#starGlow)"/>
-  <path d="M 192 108 L 196.5 123.5 L 212 128 L 196.5 132.5 L 192 148 L 187.5 132.5 L 172 128 L 187.5 123.5 Z" fill="#FFFBEB"/>
-</svg></span><span><strong>Canon</strong><small data-i="workspace">Personal memory hub</small></span></a>
-<nav class="nav" id="nav" aria-label="Dashboard"></nav>
-<div class="rail-links" id="rail-links"></div>
-<div class="rail-footer"><button class="connection" id="connection"><span class="dot offline"></span><span data-i="connecting">Connecting</span></button><div class="languages" aria-label="Language"><button data-lang="en" aria-pressed="true">EN</button><button data-lang="zh" aria-pressed="false">中文</button></div></div>
-</aside>
-<main>
-<header class="top"><div class="top-meta"><div class="owner"><span id="owner-icon"></span><span id="owner-label"></span><code id="owner"></code></div><span class="rev" id="revision"></span></div><nav class="eco-bar" id="eco-bar" aria-label="Ecosystem links"></nav></header>
-<div class="banner error" id="banner" hidden></div>
-<section class="hero" id="hero" hidden></section>
-<div class="heading"><div><h1 id="page-title"></h1><p id="page-description"></p></div><button class="button primary" id="new-rule" data-action="new"></button></div>
-<section id="panel-memory" aria-labelledby="page-title">
-<div class="stats" id="stats"></div>
-<div class="split">
-<div class="panel"><div class="panel-head"><h2 data-i="rules">Memory rules</h2><span class="chip" id="rule-count"></span></div><div class="toolbar"><label class="search-box" id="search-box"><span id="search-icon"></span><input id="search" type="search" aria-label="Search memories"></label><div class="filters" id="filters"></div></div><div class="rule-list" id="rules"></div></div>
-<aside class="panel"><div class="panel-head"><h2 data-i="recent">Recent merges</h2><button class="link" data-action="view-merges" data-i="viewAll">View feed</button></div><div class="activity" id="activity"></div></aside>
-</div>
-</section>
-<section id="panel-merges" aria-labelledby="page-title" hidden><div id="merge-feed" class="full-list"></div></section>
-<section id="panel-agents" aria-labelledby="page-title" hidden><div id="agent-cards" class="agent-grid"></div><div class="panel"><div class="panel-head"><h2 data-i="agentActivity">Agent activity</h2></div><div class="table-scroll"><table class="agent-table"><thead><tr><th data-i="agent">Agent</th><th data-i="events">Events</th><th data-i="revision">Revision</th><th data-i="seen">Last seen</th></tr></thead><tbody id="agent-table"></tbody></table></div></div></section>
-<section id="panel-history" aria-labelledby="page-title" hidden>
-<div class="lab panel"><div class="lab-top"><div><h2 data-i="lab">Concurrency Lab</h2><p data-i="labDescription">32 parallel agents send retries and conflicting preferences to Canon.</p></div><button class="button primary" id="fire" data-action="fire"></button></div><div id="lab-display"></div></div>
-<div class="exports"><button class="button" data-action="export" data-id="markdown" id="export-md"></button><button class="button" data-action="export" data-id="json" id="export-json"></button></div>
-<div id="history-feed" class="full-list"></div>
-</section>
+<header class="site-header">
+  <div class="container header-inner">
+    <a class="brand" href="#top" aria-label="Canon">
+      <span class="brand-mark">
+        <svg viewBox="0 0 256 256" fill="none" aria-hidden="true">
+          <rect width="256" height="256" rx="56" fill="#141416"/>
+          <path d="M 190.4 72.4 A 80 80 0 1 0 190.4 183.6" stroke="#F5F5F7" stroke-width="22" stroke-linecap="butt"/>
+          <rect x="106" y="98" width="58" height="14" rx="2" fill="#F5F5F7"/>
+          <rect x="88" y="121" width="76" height="14" rx="2" fill="#F5F5F7"/>
+          <rect x="120" y="144" width="44" height="14" rx="2" fill="#F5F5F7"/>
+          <rect x="178" y="98" width="16" height="60" rx="3" fill="#0A84FF"/>
+        </svg>
+      </span>
+      <span>Canon</span>
+    </a>
+    <div class="header-right">
+      <nav class="site-nav" aria-label="Primary">
+        <a href="#relay" data-i="navRelay">How It Works</a>
+        <a href="#moat" data-i="navMoat">Architecture</a>
+        <a href="#sandbox" data-i="navSandbox">Sandbox</a>
+        <a href="#install" data-i="navInstall">Integrations</a>
+        <a href="https://github.com/tongmd/canon" target="_blank" rel="noopener">GitHub</a>
+      </nav>
+      <div class="lang-toggle" aria-label="Language">
+        <button type="button" data-lang="en" aria-pressed="true">EN</button>
+        <button type="button" data-lang="zh" aria-pressed="false">中文</button>
+      </div>
+      <a class="btn btn-primary btn-sm" href="#install" data-i="navCta">Get Canon</a>
+    </div>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero" id="hero-section">
+    <div class="container">
+      <p class="eyebrow" data-i="eyebrow">Personal Memory Infrastructure</p>
+      <h1 data-i="heroTitle">Apps hibernate. Agents multiply. Your memory outlives them.</h1>
+      <p class="lead" data-i="heroLead">Leave a reminder for next year inside a mini-app you rarely open, or correct a coding agent once. Canon keeps one domain-aligned ledger across Claude Code, Codex, Antigravity, Cursor, OpenClaw, and personal apps, waking each memory only where it belongs.</p>
+
+      <div class="install-hero">
+        <div class="install-bar">
+          <code><span class="prompt">$</span>npx -y canon-memory install</code>
+          <div class="install-actions">
+            <button type="button" class="btn btn-primary btn-sm" data-action="copy-raw" data-id="npx -y canon-memory install" data-i="copyInstall">Copy Command</button>
+            <a class="btn btn-secondary btn-sm" href="#sandbox" data-i="trySandbox">Try Browser Sandbox</a>
+          </div>
+        </div>
+        <div class="install-note">
+          <span data-i="installSub">Zero server setup. Harvests your existing CLAUDE.md, AGENTS.md, and Cursor rules in 10 seconds and wires every local agent.</span>
+          <span class="install-links">
+            <a href="https://github.com/tongmd/canon" target="_blank" rel="noopener">GitHub</a>
+            <a href="https://www.npmjs.com/package/canon-memory" target="_blank" rel="noopener">npm</a>
+            <a href="https://clawhub.ai/skills/canon-memory" target="_blank" rel="noopener">ClawHub</a>
+          </span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="relay">
+    <div class="container">
+      <div class="stage-shell" id="stage"></div>
+    </div>
+  </section>
+
+  <section class="section" id="moat">
+    <div class="container section-divider">
+      <div class="section-head">
+        <h2 data-i="moatTitle">Built for fifty ephemeral apps and three-year horizons.</h2>
+        <p data-i="moatLead">Flat vector memories rot as preferences change and leak noise across tools. Canon treats personal memory as a permissioned, auditable state ledger.</p>
+      </div>
+      <div class="tile-grid" id="moat-tiles"></div>
+    </div>
+  </section>
+
+  <section class="section" id="sandbox">
+    <div class="container section-divider">
+      <div class="section-head">
+        <h2 id="ws-heading" data-i="sandboxTitle">Interactive Sandbox &amp; Workspace</h2>
+        <p id="ws-subheading" data-i="sandboxLead">Create preferences or +1 year time capsules locally in your browser, preview what each agent recalls, revert conflicting merges, or connect a running local Canon server.</p>
+      </div>
+      <div class="workspace-shell">
+        <div class="ws-topbar">
+          <div class="ws-status" id="ws-status"></div>
+          <div class="install-actions" id="ws-top-actions"></div>
+        </div>
+        <div class="ws-controls">
+          <div class="pill-tabs" id="ws-tabs" role="tablist"></div>
+          <div class="sub-pills" id="ws-clock-bar"></div>
+        </div>
+        <div id="ws-body"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="install">
+    <div class="container section-divider section-split">
+      <div class="split-head">
+        <h2 data-i="distTitle">Connect Every Agent</h2>
+        <p data-i="distLead">Start locally with a single npx command, add the universal skill, or embed the TypeScript client inside your own applications.</p>
+      </div>
+      <div id="channel-list" style="border-top:1px solid var(--hairline)"></div>
+    </div>
+  </section>
+
+  <section class="section" id="specs">
+    <div class="container section-divider section-split">
+      <div class="split-head">
+        <h2 data-i="specTitle">Engineering Ledger</h2>
+        <p data-i="specLead">Measured with 64 concurrent writers and 64 concurrent domain-filtered readers against WAL-backed SQLite on Apple Silicon.</p>
+      </div>
+      <dl class="spec-ledger" id="spec-ledger"></dl>
+    </div>
+  </section>
 </main>
-</div>
-<dialog id="rule-dialog"><form id="rule-form"><div class="dialog-head"><h2 id="form-title"></h2><button class="button icon-only" type="button" data-action="close" data-id="rule-dialog" id="close-rule" aria-label="Close"></button></div><div class="fields">
-<label><span data-i="text">Memory</span><textarea name="text" required maxlength="12000"></textarea></label>
-<div class="pair"><label><span data-i="scope">Scope</span><input name="scope" list="scope-list" required maxlength="100"><datalist id="scope-list"></datalist></label><label><span data-i="project">Project</span><input name="project" maxlength="200"></label></div>
-<label><span data-i="condition">Condition</span><input name="condition" maxlength="4000"></label>
-<label><span data-i="evidence">Evidence</span><input name="evidence" maxlength="4000"></label>
-<div class="pair"><label><span data-i="priority">Priority</span><input name="priority" type="number" value="0" min="-2147483648" max="2147483647"></label><label><span data-i="expiry">Expires locally at</span><input name="expires_at" type="datetime-local"></label></div>
-</div><div class="dialog-actions"><button type="button" class="button" data-action="close" data-id="rule-dialog" data-i="cancel">Cancel</button><button class="button primary" data-i="save">Save memory</button></div></form></dialog>
-<dialog id="connection-dialog"><form id="connection-form"><div class="dialog-head"><h2 data-i="connection">Connection</h2><button class="button icon-only" id="close-connection" type="button" data-action="close" data-id="connection-dialog" aria-label="Close"></button></div><div class="fields"><label><span data-i="owner">Owner</span><input name="owner" maxlength="200"></label><label><span data-i="token">Bearer token</span><input name="token" type="password" autocomplete="off"></label></div><div class="dialog-actions"><button type="button" class="button" data-action="close" data-id="connection-dialog" data-i="cancel">Cancel</button><button class="button primary" data-i="connect">Connect</button></div></form></dialog>
+
+<footer class="site-footer">
+  <div class="container footer-inner">
+    <span data-i="footerCopy">Canon Open-Source Personal Memory Infrastructure. Released under the MIT License.</span>
+    <div class="footer-links">
+      <a href="https://github.com/tongmd/canon" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://www.npmjs.com/package/canon-memory" target="_blank" rel="noopener">npm</a>
+      <a href="https://clawhub.ai/skills/canon-memory" target="_blank" rel="noopener">ClawHub</a>
+      <a href="https://github.com/tongmd/canon/releases/latest" target="_blank" rel="noopener" data-i="releases">Releases</a>
+      <a href="https://stonezhang.com/" target="_blank" rel="noopener">Tong Zhang</a>
+    </div>
+  </div>
+</footer>
+
+<dialog id="rule-dialog">
+  <form id="rule-form">
+    <div class="dialog-head">
+      <h2 id="form-title">New Memory</h2>
+      <button type="button" class="text-btn" data-action="close" data-id="rule-dialog" data-i="close">Close</button>
+    </div>
+    <div class="fields">
+      <label><span data-i="fText">Preference or Future Reminder</span><textarea name="text" required maxlength="12000" placeholder="e.g. Renew passport six months before winter travel."></textarea></label>
+      <div class="pair">
+        <label><span data-i="fScope">Scope</span>
+          <select name="scope">
+            <option value="global">global</option>
+            <option value="coding">coding</option>
+            <option value="life">life</option>
+            <option value="writing">writing</option>
+            <option value="apps">apps</option>
+            <option value="research">research</option>
+          </select>
+        </label>
+        <label><span data-i="fDomain">Domain</span>
+          <select name="domain">
+            <option value="coding">coding</option>
+            <option value="ui-taste">ui-taste</option>
+            <option value="personal-life">personal-life</option>
+            <option value="personal-apps">personal-apps</option>
+            <option value="writing">writing</option>
+            <option value="research">research</option>
+            <option value="all">all</option>
+          </select>
+        </label>
+      </div>
+      <div class="pair">
+        <label><span data-i="fCondition">When It Applies (Optional)</span><input name="condition" maxlength="4000" placeholder="When booking intercity trips"></label>
+        <label><span data-i="fRemind">Wake / Remind At (Time Capsule)</span>
+          <select name="remind_preset">
+            <option value="" data-i="optImmediate">Active immediately (standing rule)</option>
+            <option value="+365d" data-i="opt1Year">In 1 year (+365d time capsule)</option>
+            <option value="+30d" data-i="opt30Days">In 30 days (+30d)</option>
+          </select>
+        </label>
+      </div>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary btn-sm" data-action="close" data-id="rule-dialog" data-i="cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary btn-sm" data-i="save">Save to Canon</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="connection-dialog">
+  <form id="connection-form">
+    <div class="dialog-head">
+      <h2 data-i="connTitle">Connect Local Canon Server</h2>
+      <button type="button" class="text-btn" data-action="close" data-id="connection-dialog" data-i="close">Close</button>
+    </div>
+    <div class="fields">
+      <label><span data-i="fOwner">Owner Namespace</span><input name="owner" maxlength="200" placeholder="default"></label>
+      <label><span data-i="fToken">Bearer Token (~/.canon/token)</span><input name="token" type="password" autocomplete="off"></label>
+    </div>
+    <div class="dialog-actions">
+      <button type="button" class="btn btn-secondary btn-sm" data-action="close" data-id="connection-dialog" data-i="cancel">Cancel</button>
+      <button type="submit" class="btn btn-primary btn-sm" data-i="connect">Connect</button>
+    </div>
+  </form>
+</dialog>
+
 <div class="toast" id="toast" role="status" hidden></div>
+
 <script>
 "use strict";
 const $ = (id) => document.getElementById(id);
-const LINKS = {
-  github: "https://github.com/tongmd/canon",
-  npm: "https://www.npmjs.com/package/canon-memory",
-  clawhub: "https://clawhub.ai/skills/canon-memory",
-  releases: "https://github.com/tongmd/canon/releases/latest",
-  skill: "https://github.com/tongmd/canon/tree/main/skills/canon-memory",
+const escapeHTML = (v) => String(v ?? "").replace(/[&<>"']/g, (c) => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const e = escapeHTML;
+const uid = () => globalThis.crypto?.randomUUID?.() ?? (Date.now().toString(36) + "-" + Math.random().toString(36).slice(2));
+
+const I18N = {
+  en: {
+    navRelay: "How It Works", navMoat: "Architecture", navSandbox: "Sandbox", navInstall: "Integrations", navCta: "Get Canon",
+    eyebrow: "Personal Memory Infrastructure",
+    heroTitle: "Apps hibernate. Agents multiply. Your memory outlives them.",
+    heroLead: "Leave a reminder for next year inside a mini-app you rarely open, or correct a coding agent once. Canon keeps one domain-aligned ledger across Claude Code, Codex, Antigravity, Cursor, OpenClaw, and personal apps, waking each memory only where it belongs.",
+    copyInstall: "Copy Command", trySandbox: "Try Browser Sandbox",
+    installSub: "Zero server setup. Harvests your existing CLAUDE.md, AGENTS.md, and Cursor rules in 10 seconds and wires every local agent.",
+    stageTabs: [
+      ["capsule", "1. One-Year Time Capsule"],
+      ["firewall", "2. Domain Manifest Firewall"],
+      ["harvest", "3. Day-1 Cold-Start Harvest"]
+    ],
+    moatTitle: "Built for fifty ephemeral apps and three-year horizons.",
+    moatLead: "Flat vector memories rot as preferences change and leak noise across tools. Canon treats personal memory as a permissioned, auditable state ledger.",
+    moats: [
+      ["Day-1 Payoff", "10-Second Local Rule Harvest", "Nobody installs an empty database for next year's payoff. On first run, Canon scans your scattered CLAUDE.md, AGENTS.md, and Cursor rules, filters secrets, deduplicates habits, and syncs every local agent immediately."],
+      ["Cross-App Relay", "Prospective Time Capsules", "Save a future reminder inside a throwaway travel or health mini-app and close it for eleven months. When the window matures, Canon surfaces it at the top of whichever aligned assistant you actively use that day."],
+      ["Zero Context Pollution", "Manifest Domain Firewall", "Every client handshakes read and write boundaries across 10 canonical domains. Coding agents receive architecture and UI rules; personal assistants receive errands; benchmark fixtures never leak anywhere."],
+      ["Durable Truth", "Single-Writer Ledger & Revert", "Vector RAG serves last year's outdated preference alongside yesterday's correction. Canon merges duplicates in atomic SQLite WAL batches, flags contradictions explicitly, and reverts any commit like Git."]
+    ],
+    sandboxTitle: "Interactive Sandbox & Workspace",
+    sandboxLead: "Create preferences or +1 year time capsules locally in your browser, preview what each agent recalls, revert conflicting merges, or connect a running local Canon server.",
+    liveTitle: "Canon Live Workspace",
+    liveLead: "Connected directly to your local Rust single-writer engine.",
+    modeDemo: "Browser Sandbox (Zero Account Data)", modeLive: "Live Local Engine", modeAuth: "Token Required",
+    newMemory: "New Memory", connectBtn: "Connection",
+    tabRules: "Rules & Recall", tabMerges: "Merge Ledger", tabLab: "32-Agent Stress Lab",
+    clockNow: "Clock: Today", clockFuture: "Clock: +1 Year Simulated",
+    searchPh: "Filter memories by text, domain, or source agent...",
+    viewLabel: "Preview Recall As:",
+    views: [["all", "All Domains"], ["coding", "Claude / Codex"], ["assistant", "OpenClaw Assistant"], ["app", "Personal UI App"]],
+    recalledHead: "Live canon_recall Output",
+    recalledHint: "Exact domain-filtered Markdown injected into the selected client.",
+    noRecall: "No rules match this client's domain manifest at the current clock.",
+    edit: "Edit", del: "Delete", revert: "Revert Commit", reverted: "Reverted", conflict: "Conflict Detected", merged: "Merged", duplicate: "Idempotent Retry",
+    fireLab: "Fire 32 Concurrent Agents", labHeadline: "32 parallel writers submit retries and contradictory stances into one WAL queue.",
+    settled: "Completed", throughput: "Writes / sec", largestBatch: "Group Commit Batch", latency: "p95 Latency",
+    exportMd: "Export Markdown", exportJson: "Export JSON",
+    distTitle: "Connect Every Agent",
+    distLead: "Start locally with a single npx command, add the universal skill, or embed the TypeScript client inside your own applications.",
+    specTitle: "Engineering Ledger",
+    specLead: "Measured with 64 concurrent writers and 64 concurrent domain-filtered readers against WAL-backed SQLite on Apple Silicon.",
+    footerCopy: "Canon Open-Source Personal Memory Infrastructure. Released under the MIT License.",
+    releases: "Releases", close: "Close", cancel: "Cancel", save: "Save to Canon", connect: "Connect",
+    fText: "Preference or Future Reminder", fScope: "Scope", fDomain: "Domain", fCondition: "When It Applies (Optional)", fRemind: "Wake / Remind At (Time Capsule)",
+    optImmediate: "Active immediately (standing rule)", opt1Year: "In 1 year (+365d time capsule)", opt30Days: "In 30 days (+30d)",
+    connTitle: "Connect Local Canon Server", fOwner: "Owner Namespace", fToken: "Bearer Token (~/.canon/token)",
+    copied: "Copied to clipboard", saved: "Saved to Canon ledger", deleted: "Memory deactivated", revertDone: "Compensating revert commit written",
+    copyShort: "Copy"
+  },
+  zh: {
+    navRelay: "核心机制", navMoat: "架构壁垒", navSandbox: "互动沙盒", navInstall: "生态接入", navCta: "一键安装",
+    eyebrow: "跨智能体个人记忆底座",
+    heroTitle: "应用会闲置，智能体在更替，但你的记忆比它们活得更久。",
+    heroLead: "在一年只开一次的小应用里留下一句明年提醒，或向任意编程智能体交代一次规矩。Canon 在 Claude Code、Codex、Antigravity、Cursor、OpenClaw 与个人应用之间维护唯一正本，按职责分域隔离、到期跨端唤醒。",
+    copyInstall: "复制安装命令", trySandbox: "体验浏览器沙盒",
+    installSub: "零服务端配置：10 秒自动提炼本机散落的 CLAUDE.md、AGENTS.md 与 Cursor 规则，一键接通所有本地智能体。",
+    stageTabs: [
+      ["capsule", "1. 一年后跨端接力唤醒"],
+      ["firewall", "2. 客户端分域防火墙"],
+      ["harvest", "3. 装完十秒冷启动收割"]
+    ],
+    moatTitle: "为五十个随用随弃的小应用与跨年周期而建。",
+    moatLead: "扁平向量记忆库用久了必然串味腐烂。Canon 把个人记忆做成带权限契约、可审计、可像 Git 一样回滚的唯一状态正本。",
+    moats: [
+      ["第 10 秒即回本", "本机散落规则冷启动收割", "没人愿意为了半年后的收益去装一个空数据库。首次执行安装时，Canon 自动扫描本机现有的 CLAUDE.md、AGENTS.md 与 Cursor 规则，剔除密钥、合并去重，让新装的 Agent 第一秒就懂你。"],
+      ["跨生命周期接力", "前瞻时间胶囊（Time Capsule）", "在低频出行或体检小工具里留下一句一年后的提醒，随后小工具即可休眠。到期当天，Canon 自动通过你当下真正活跃的个人助手置顶唤醒该约定。"],
+      ["拒绝上下文串味", "客户端清单分域防火墙", "每个客户端握手声明读写边界（10 大标准域）。写代码的 Agent 只拿架构与 UI 规范，生活助手只接日常托付，跑评测的合成数据永远漏不进真实工作区。"],
+      ["跨年不腐烂", "单写者正本账本与一键回滚", "向量检索会把去年的旧习惯和昨天的纠正同时塞给模型。Canon 通过 Rust SQLite WAL 批量组提交去重合并、显式标出前后矛盾，任何提交均可一键 Revert。"]
+    ],
+    sandboxTitle: "互动沙盒与实时工作台",
+    sandboxLead: "无需账号即可在浏览器内新建偏好或 +1 年时间胶囊，切换不同智能体视角实时预览召回结果、回滚冲突提交，也可直连本地 Canon 引擎。",
+    liveTitle: "Canon 本地实时工作区",
+    liveLead: "已直连本机运行的 Rust 单写者权威引擎。",
+    modeDemo: "浏览器本地沙盒（零账户数据）", modeLive: "实时本地引擎", modeAuth: "需要令牌授权",
+    newMemory: "新建记忆", connectBtn: "连接设置",
+    tabRules: "记忆库与召回预览", tabMerges: "合并账本与回滚", tabLab: "32 智能体并发压测",
+    clockNow: "当前时钟：今天", clockFuture: "模拟快进：1 年后 (+365d)",
+    searchPh: "搜索记忆内容、分域或写入智能体...",
+    viewLabel: "切换客户端召回视角：",
+    views: [["all", "全部域"], ["coding", "Claude / Codex"], ["assistant", "OpenClaw 个人助手"], ["app", "个人小应用 UI"]],
+    recalledHead: "实时 canon_recall 注入结果",
+    recalledHint: "当前客户端在当前时钟下实际收到的分域对齐上下文。",
+    noRecall: "当前时钟下没有符合该客户端分域契约的记忆。",
+    edit: "编辑", del: "删除", revert: "回滚此提交", reverted: "已回滚", conflict: "检测到潜在冲突", merged: "已合并", duplicate: "幂等去重",
+    fireLab: "并发启动 32 个智能体", labHeadline: "32 个并发客户端同时向单写者队列发送重复重试与相互矛盾的偏好。",
+    settled: "已完成请求", throughput: "写入吞吐 / 秒", largestBatch: "单事务最大组提交", latency: "p95 延迟",
+    exportMd: "导出 Markdown", exportJson: "导出 JSON",
+    distTitle: "一行命令接入全生态",
+    distLead: "无需编译 Rust，一条 npx 命令即可自动启动本地守护、导入散落规则并配置全部主流智能体。",
+    specTitle: "工程与性能账本",
+    specLead: "基于 Apple Silicon 实测：64 并发写者与 64 并发分域读者对 SQLite WAL 持续压测。",
+    footerCopy: "Canon 开源跨智能体个人记忆底座，基于 MIT 许可证发布。",
+    releases: "预编译发行版", close: "关闭", cancel: "取消", save: "存入 Canon", connect: "连接",
+    fText: "长期偏好或远期提醒内容", fScope: "作用域 (Scope)", fDomain: "所属分域 (Domain)", fCondition: "触发场景（可选）", fRemind: "唤醒时间（时间胶囊）",
+    optImmediate: "立即生效（常驻偏好规则）", opt1Year: "1 年后到期唤醒 (+365d 时间胶囊)", opt30Days: "30 天后到期唤醒 (+30d)",
+    connTitle: "连接本地 Canon 服务端", fOwner: "所有者命名空间", fToken: "Bearer 令牌 (~/.canon/token)",
+    copied: "已复制到剪贴板", saved: "已写入 Canon 账本", deleted: "该记忆已停用", revertDone: "已写入补偿回滚提交",
+    copyShort: "复制"
+  }
 };
-const icons = {
-  memory:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h4"/>',
-  merges:'<circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10m0-4h6a6 6 0 0 0 6-4"/>',
-  agents:'<rect x="4" y="7" width="16" height="13" rx="3"/><path d="M12 7V4m-4 8h.01m8 0h.01M9 16h6M2 13h2m16 0h2"/>',
-  history:'<path d="M3 12a9 9 0 1 1 2 5.7M3 12V6m0 6h6m3-5v5l3 2"/>',
-  add:'<path d="M12 5v14M5 12h14"/>',
-  search:'<circle cx="10.8" cy="10.8" r="5.8"/><path d="m15 15 4.5 4.5"/>',
-  person:'<circle cx="12" cy="8" r="3"/><path d="M5 20v-2a7 7 0 0 1 14 0v2"/>',
-  edit:'<path d="m4 20 4-1 11-11-3-3L5 16l-1 4ZM14 7l3 3"/>',
-  trash:'<path d="M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5"/>',
-  conflict:'<path d="M12 3 2 20h20L12 3Zm0 6v4m0 3h.01"/>',
-  download:'<path d="M12 3v12m-4-4 4 4 4-4M4 16v4h16v-4"/>',
-  copy:'<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>',
-  flash:'<path d="m13 2-8 12h6l-1 8 9-12h-7l1-8Z"/>',
-  close:'<path d="m6 6 12 12M18 6 6 18"/>',
-  check:'<path d="m5 12 4 4L19 6"/>',
-  github:'<path d="M9 19c-4.3 1.4-4.3-2.5-6-3m12 5v-3.5c0-1 .1-1.4-.5-2 2.8-.3 5.5-1.4 5.5-6a4.6 4.6 0 0 0-1.3-3.2 4.2 4.2 0 0 0-.1-3.2s-1.1-.3-3.5 1.3a12.3 12.3 0 0 0-6.2 0C6.5 2.8 5.4 3.1 5.4 3.1a4.2 4.2 0 0 0-.1 3.2A4.6 4.6 0 0 0 4 9.5c0 4.6 2.7 5.7 5.5 6-.6.6-.6 1.2-.5 2V21"/>',
-  box:'<path d="m12 3 8 4.5v9L12 21l-8-4.5v-9L12 3Z"/><path d="m12 12 8-4.5M12 12v9M12 12 4 7.5"/>',
-  spark:'<path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z"/><path d="m19 16 .9 2.1L22 19l-2.1.9L19 22l-.9-2.1L16 19l2.1-.9L19 16Z"/>',
-  terminal:'<rect x="3" y="4" width="18" height="16" rx="2.5"/><path d="m7.5 9.5 3 2.5-3 2.5M12.5 14.5h4"/>',
-  external:'<path d="M14 4h6v6M20 4l-9 9"/><path d="M18 13v5a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h5"/>',
+
+const CHANNELS = [
+  {
+    name: "npm Zero-Config Installer & MCP",
+    descEn: "Starts local background hub, harvests existing rules, and wires Claude, Codex, Cursor, Antigravity, and OpenClaw.",
+    descZh: "自动拉起本地守护、收割现有散落规则，并一键接通 Claude、Codex、Cursor、Antigravity 与 OpenClaw。",
+    cmd: "npx -y canon-memory install"
+  },
+  {
+    name: "Prospective Time-Capsule CLI",
+    descEn: "Schedule a reminder from any script or dormant app to wake across aligned assistants when due.",
+    descZh: "从任意脚本或低频小应用写入远期提醒，到期自动在活跃个人助手中置顶唤醒。",
+    cmd: 'npx -y canon-memory ingest --domains personal-life --remind-at +365d "Renew passport before winter trip"'
+  },
+  {
+    name: "Agent Skills CLI",
+    descEn: "Install the universal canon-memory SKILL.md across supported coding agents.",
+    descZh: "通过 Agent Skills CLI 安装通用 canon-memory 技能文件。",
+    cmd: "npx skills add tongmd/canon"
+  },
+  {
+    name: "ClawHub (OpenClaw)",
+    descEn: "Official canon-memory skill for OpenClaw personal assistants.",
+    descZh: "面向 OpenClaw 个人助手的官方 ClawHub 技能包。",
+    cmd: "clawhub install canon-memory"
+  },
+  {
+    name: "Claude Code Plugin Marketplace",
+    descEn: "Native marketplace plugin and MCP configuration for Claude Code.",
+    descZh: "通过 Claude Code 插件市场直接安装原生插件与 MCP 服务。",
+    cmd: "/plugin marketplace add tongmd/canon"
+  },
+  {
+    name: "TypeScript / ESM SDK",
+    descEn: "Embed domain-aligned handshakes, recall, and time capsules inside personal apps.",
+    descZh: "在自建 Web 或桌面应用中嵌入分域握手、无锁召回与时间胶囊写入。",
+    cmd: "npm install canon-memory"
+  }
+];
+
+const SPECS = [
+  ["Storage & Concurrency", "存储与并发架构", "Single-writer SQLite WAL group commits (up to 256 events/tx) paired with lock-free ArcSwap reader snapshots", "Rust 单写者 SQLite WAL 批量组提交（最高 256 事件/事务）与 ArcSwap 无锁多读者快照"],
+  ["Read Throughput", "无锁读取吞吐", "405,547 recalls/sec (6 µs median, 34 µs p99)", "405,547 次召回/秒（中位延迟 6 µs，p99 延迟 34 µs）"],
+  ["Durable Write Throughput", "持久化写入吞吐", "12,711 durable events/sec with 0 lost writes and 0 lock storms", "12,711 事件/秒，0 丢写，0 乐观锁风暴"],
+  ["Domain Isolation", "分域契约隔离", "10 canonical domains (all, ui-taste, personal-apps, personal-life, communication, writing, coding, ops, research, benchmark)", "10 大标准记忆域握手过滤，实测 0 跨领域泄漏"],
+  ["Protocols", "标准协议接口", "REST (/v1/handshake, /v1/memory, /v1/events, /v1/revert) and dual Stdio + Streamable HTTP MCP", "REST JSON 接口与双模 Stdio / Streamable HTTP MCP"]
+];
+
+const VIEW_DOMAINS = {
+  all: null,
+  coding: new Set(["all", "coding", "ui-taste", "ops", "research", "writing"]),
+  assistant: new Set(["all", "personal-life", "communication", "writing"]),
+  app: new Set(["all", "personal-apps", "ui-taste"])
 };
-function icon(name) { return '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icons[name]+'</svg>'; }
-const translations = {
- en:{
-  workspace:"Personal memory hub",ecosystem:"Distribution",memory:"My Canon",merges:"Merge Feed",agents:"Connected Agents",history:"History & Export",
-  memoryDesc:"Shared preferences across your coding agents, personal assistants, and apps.",
-  mergesDesc:"Follow idempotent group commits from every client and audit potential conflicts.",
-  agentsDesc:"Install Canon via npm, ClawHub, Agent Skills, Claude Marketplace, or MCP.",
-  historyDesc:"Inspect revisions, export snapshots, and stress-test 32 concurrent writers.",
-  owner:"Owner",sandbox:"Sandbox",connecting:"Connecting",live:"Live workspace",demo:"Product Sandbox",offline:"Connection needed",
-  heroBadge:"Open-Source Rust Memory Engine",heroSub:"Client Domain Alignment",
-  heroTitle:"One authoritative memory hub for every AI agent and app.",
-  heroDesc:"Single-writer WAL group commits in Rust, lock-free microsecond recall (405k ops/s), and negotiated domain manifests so coding agents, personal assistants, and web apps share durable preferences without lock storms or context pollution.",
-  ctaGithub:"GitHub",ctaNpm:"npm Package",ctaClawhub:"ClawHub Skill",ctaReleases:"Prebuilt Binaries",pillReleases:"Releases",
-  installNpm:"npm CLI & MCP",installSkills:"Agent Skills",installClawhub:"ClawHub",installPlugin:"Claude Marketplace",installServer:"Rust Server",
-  installHint:"Zero Rust build needed: Node.js >= 18.18 or prebuilt macOS, Linux, and Windows binaries.",
-  sandboxNote:"Interactive browser sandbox below: create rules, inspect merges, or fire 32 concurrent agents locally in your browser.",
-  tryConcurrency:"Run 32-Agent Stress Test",viewIntegrations:"All Integrations",
-  rules:"Memory rules",recent:"Recent merges",viewAll:"View feed",new:"New Memory",edit:"Edit memory",delete:"Delete memory",toggle:"Toggle memory",
-  search:"Search text, scope, or agent…",all:"All",active:"Active memories",connected:"Agents seen",revision:"Revision",events:"Events",event:"event",seen:"Last seen",
-  agent:"Agent",agentActivity:"Agent activity",noRules:"No matching memories.",noMerges:"No commits yet.",noAgents:"No agents have written to this workspace.",
-  conflict:"Potential conflict",merged:"Merged",reverted:"Reverted",revert:"Revert",retry:"Duplicate",failed:"Failed",details:"Event details",latency:"Latency",
-  lab:"Concurrency Lab",labDescription:"32 parallel agents send retries and conflicting preferences to Canon.",fire:"Fire 32 Concurrent Agents",
-  labScope:"Lab writes use the concurrency-lab project.",throughput:"Requests / sec",batch:"Largest batch",settled:"Completed",result:"Canonical lab memories",
-  exportMD:"Export Markdown",exportJSON:"Export JSON",copy:"Copy setup",copyCmd:"Copy",copyNative:"CLI setup",copyHttp:"HTTP MCP",copyPlugin:"Marketplace",
-  openLink:"Open",copied:"Copied to clipboard",text:"Memory",scope:"Scope",project:"Project",condition:"Condition",evidence:"Evidence",priority:"Priority",
-  expiry:"Expires locally at",close:"Close",cancel:"Cancel",save:"Save memory",saved:"Memory saved",deleted:"Memory deleted",revertDone:"Compensating commit saved",
-  deletePrompt:"Delete this memory?",revertPrompt:"Revert this change?",connection:"Connection",token:"Bearer token",connect:"Connect",
-  auth:"Enter the server bearer token to open this workspace.",unavailable:"Canon could not refresh this workspace.",loading:"Loading workspace…",inactive:"Inactive",
-  npmDesc:"Zero-dependency CLI, Stdio MCP bridge, and multi-agent installer on npm.",
-  openclawDesc:"Official canon-memory skill on ClawHub for OpenClaw personal assistants.",
-  skillsDesc:"Universal SKILL.md installer for Claude Code, Codex, Cursor, Antigravity, and Windsurf.",
-  claudeDesc:"Install from Claude Code Plugin Marketplace or wire Stdio / HTTP MCP in one command.",
-  codexDesc:"Configures ~/.codex/config.toml MCP server and canon-memory skill non-destructively.",
-  antigravityDesc:"Installs native Antigravity plugin, standing rules, or Streamable HTTP MCP.",
-  cursorDesc:"Connects Cursor via Stdio MCP or stateless Streamable HTTP MCP JSON.",
-  opencodeDesc:"Wires OpenCode and Qwen settings with domain-aligned Stdio MCP.",
-  sdkDesc:"TypeScript / ESM CanonClient SDK plus SHA-256 verified native Rust server binaries.",
- },
- zh:{
-  workspace:"个人记忆中枢",ecosystem:"官方渠道",memory:"记忆规则库",merges:"合并动态",agents:"生态与接入",history:"历史与压测",
-  memoryDesc:"在编程智能体、个人助手与应用之间安全共享你的长期偏好。",
-  mergesDesc:"追踪各客户端的幂等批量提交，自动识别并审计潜在冲突。",
-  agentsDesc:"通过 npm、ClawHub、Agent Skills、Claude 插件市场或 MCP 一键接入 Canon。",
-  historyDesc:"查看修订历史、导出快照，并在浏览器内实测 32 智能体并发写入。",
-  owner:"所有者",sandbox:"演示沙盒",connecting:"正在连接",live:"实时工作区",demo:"产品互动沙盒",offline:"待连接",
-  heroBadge:"开源 Rust 高并发记忆引擎",heroSub:"客户端领域对齐",
-  heroTitle:"面向所有 AI 智能体与个人应用的统一记忆中枢",
-  heroDesc:"采用 Rust 单写者 WAL 批量组提交、无锁微秒级召回（40.5 万次读/秒）与客户端领域清单握手，让编程智能体、个人助手与 Web 应用零锁竞争共享记忆，拒绝跨领域上下文污染。",
-  ctaGithub:"GitHub 仓库",ctaNpm:"npm 软件包",ctaClawhub:"ClawHub 技能",ctaReleases:"预编译二进制",pillReleases:"发行版",
-  installNpm:"npm CLI 与 MCP",installSkills:"Agent Skills",installClawhub:"ClawHub",installPlugin:"Claude 插件市场",installServer:"启动本地引擎",
-  installHint:"无需本地编译 Rust：支持 Node.js >= 18.18 一键运行，或自动下载 macOS / Linux / Windows 原生二进制。",
-  sandboxNote:"下方为浏览器本地互动沙盒（零个人账户数据）：可直接新建规则、审计合并提交，或并发启动 32 个智能体测试。",
-  tryConcurrency:"实测 32 智能体并发",viewIntegrations:"查看全部接入方式",
-  rules:"记忆规则",recent:"最近合并",viewAll:"查看动态",new:"新建记忆",edit:"编辑记忆",delete:"删除记忆",toggle:"切换记忆状态",
-  search:"搜索内容、范围或智能体…",all:"全部",active:"启用的记忆",connected:"活跃客户端",revision:"修订",events:"事件",event:"条事件",seen:"最近活跃",
-  agent:"智能体",agentActivity:"客户端写入统计",noRules:"没有匹配的记忆。",noMerges:"暂无提交。",noAgents:"尚无客户端写入此工作区。",
-  conflict:"潜在冲突",merged:"已合并",reverted:"已撤销",revert:"撤销",retry:"幂等去重",failed:"失败",details:"事件详情",latency:"延迟",
-  lab:"并发实验室",labDescription:"32 个智能体并行向 Canon 发送重复重试与相互矛盾的偏好。",fire:"启动 32 个并发智能体",
-  labScope:"压测写入归入 concurrency-lab 项目。",throughput:"请求 / 秒",batch:"最大组提交批次",settled:"已完成",result:"合并后的权威记忆",
-  exportMD:"导出 Markdown",exportJSON:"导出 JSON",copy:"复制安装命令",copyCmd:"复制",copyNative:"CLI 安装",copyHttp:"HTTP MCP",copyPlugin:"插件市场",
-  openLink:"前往查看",copied:"已复制到剪贴板",text:"记忆内容",scope:"范围",project:"项目",condition:"适用条件",evidence:"依据",priority:"优先级",
-  expiry:"过期时间（本地）",close:"关闭",cancel:"取消",save:"保存记忆",saved:"记忆已保存",deleted:"记忆已删除",revertDone:"已写入补偿撤销提交",
-  deletePrompt:"删除这条记忆？",revertPrompt:"撤销这次变更？",connection:"连接工作区",token:"Bearer 令牌",connect:"连接",
-  auth:"输入服务端 Bearer 令牌以打开实时工作区。",unavailable:"无法刷新 Canon 工作区。",loading:"正在加载工作区…",inactive:"未启用",
-  npmDesc:"发布于 npm 的零依赖 CLI、Stdio MCP 桥接与多智能体一键安装器。",
-  openclawDesc:"发布于 ClawHub 的官方 canon-memory 技能，供 OpenClaw 个人助手即装即用。",
-  skillsDesc:"通过 Agent Skills CLI 为 Claude Code、Codex、Cursor、Antigravity 等安装通用技能。",
-  claudeDesc:"支持 Claude Code 插件市场直接安装，或一键写入 Stdio / HTTP MCP 配置。",
-  codexDesc:"无损更新 ~/.codex/config.toml 的 MCP 服务段并安装 canon-memory 技能。",
-  antigravityDesc:"一键安装 Antigravity 原生插件与常驻规则，或接入 Streamable HTTP MCP。",
-  cursorDesc:"通过 Stdio MCP 或无状态 Streamable HTTP MCP JSON 接入 Cursor。",
-  opencodeDesc:"为 OpenCode 与 Qwen 自动配置领域对齐的 Stdio MCP 服务。",
-  sdkDesc:"提供 TypeScript / ESM CanonClient SDK，以及 SHA-256 校验的跨平台 Rust 服务端二进制。",
- }
-};
-function storage(key,value) {
-  try { if (value !== undefined) sessionStorage.setItem(key,value); else return sessionStorage.getItem(key); }
+
+function storage(k, v) {
+  try { if (v !== undefined) sessionStorage.setItem(k, v); else return sessionStorage.getItem(k); }
   catch { return null; }
 }
-let lang = storage("canon-language") === "zh" ? "zh" : "en";
-const t = (key) => translations[lang][key] || key;
-const tabs = ["memory","merges","agents","history"];
-const scopes = ["global","coding","research","writing","apps","life"];
-const installMethods = [
-  {id:"npm",label:"installNpm",cmd:"npx -y canon-memory install --targets all"},
-  {id:"skills",label:"installSkills",cmd:"npx skills add tongmd/canon"},
-  {id:"clawhub",label:"installClawhub",cmd:"clawhub install canon-memory"},
-  {id:"plugin",label:"installPlugin",cmd:"/plugin marketplace add tongmd/canon"},
-  {id:"server",label:"installServer",cmd:"npx -y canon-memory serve"},
-];
-const ecoLinks = [
-  {id:"github",label:"GitHub",icon:"github",href:LINKS.github},
-  {id:"npm",label:"npm",icon:"box",href:LINKS.npm},
-  {id:"clawhub",label:"ClawHub",icon:"spark",href:LINKS.clawhub},
-  {id:"releases",labelKey:"pillReleases",icon:"download",href:LINKS.releases},
-];
-const catalog = [
-  {id:"npm",name:"npm (canon-memory)",icon:"box",href:LINKS.npm},
-  {id:"openclaw",name:"OpenClaw (ClawHub)",icon:"spark",href:LINKS.clawhub},
-  {id:"skills",name:"Agent Skills CLI",icon:"terminal",href:LINKS.skill},
-  {id:"claude",name:"Claude Code",icon:"agents",href:LINKS.github},
-  {id:"codex",name:"Codex",icon:"memory"},
-  {id:"antigravity",name:"Antigravity",icon:"flash"},
-  {id:"cursor",name:"Cursor",icon:"terminal"},
-  {id:"opencode",name:"OpenCode & Qwen",icon:"merges"},
-  {id:"sdk",name:"JS/TS SDK & Rust Binary",icon:"download",href:LINKS.releases},
-];
-const state = {mode:"connecting",owner:storage("canon-owner") || "",token:storage("canon-token") || "",revision:0,defaultOwner:"default",
-  rules:[],commits:[],agents:[],scope:"all",query:"",tab:"memory",installTab:"npm",editing:null,lab:null,error:"",epoch:0,refreshID:0,refreshing:null};
+
+const urlLang = new URLSearchParams(location.search).get("lang");
+let lang = (urlLang === "zh" || (!urlLang && storage("canon-lang") === "zh")) ? "zh" : "en";
+const t = (k) => I18N[lang][k] ?? k;
+
+const state = {
+  mode: "demo",
+  owner: storage("canon-owner") || "",
+  token: storage("canon-token") || "",
+  defaultOwner: "default",
+  revision: 0,
+  rules: [],
+  commits: [],
+  stageTab: "capsule",
+  capsuleStep: "year1",
+  firewallClient: "coding",
+  wsTab: "rules",
+  wsView: "assistant",
+  clockOffsetMs: 0,
+  query: "",
+  editing: null,
+  lab: null,
+  error: ""
+};
+
 let toastTimer;
-const escapeHTML = (value) => String(value ?? "").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-const e = escapeHTML;
-const id = () => globalThis.crypto?.randomUUID?.() ?? (Date.now().toString(36)+"-"+Math.random().toString(36).slice(2));
-const fmt = (n) => new Intl.NumberFormat(lang==="zh"?"zh-CN":"en",{maximumFractionDigits:1}).format(n);
-const time = (stamp) => stamp ? new Date(stamp).toLocaleString(lang==="zh"?"zh-CN":"en",{month:"short",day:"numeric",hour:"numeric",minute:"2-digit"}) : "—";
-const isActive = (rule) => rule.active && (!rule.expires_at || Date.parse(rule.expires_at)>Date.now());
-const safeScope = (scope) => scopes.includes(scope) ? scope : "";
-const scopeName = (scope) => (lang === "zh" ? ({global:"全局",coding:"编程",research:"研究",writing:"写作",apps:"应用",life:"生活"}[scope]) : "") || scope;
-function button(label, symbol, action, item="", css="button") {
-  return '<button type="button" class="'+css+'" data-action="'+action+'" data-id="'+e(item)+'" aria-label="'+e(label)+'" title="'+e(label)+'">'+
-    (symbol ? icon(symbol) : "")+(css.includes("icon-only") ? "" : e(label))+'</button>';
+function notify(msg, isErr = false) {
+  const node = $("toast");
+  node.textContent = msg;
+  node.classList.toggle("error", isErr);
+  node.hidden = false;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => { node.hidden = true; }, 3200);
 }
-function extLink(label, symbol, href, css="button subtle") {
-  return '<a class="'+css+'" href="'+e(href)+'" target="_blank" rel="noopener noreferrer">'+(symbol?icon(symbol):"")+e(label)+'</a>';
-}
-function notify(message,error=false) {
-  const toast = $("toast"); toast.textContent=message; toast.classList.toggle("error",error); toast.hidden=false;
-  clearTimeout(toastTimer); toastTimer=setTimeout(()=>toast.hidden=true,3800);
-}
-function empty(key) { return '<div class="empty">'+e(t(key))+'</div>'; }
-function labelStatus(status) { return t(({merged:"merged",merged_with_conflict:"conflict",reverted:"reverted",already_processed:"retry"})[status]||"failed"); }
-function tag(value, cls="") { return '<span class="tag '+cls+'">'+e(value)+'</span>'; }
-function chip(value, cls="") { return '<span class="chip '+cls+'">'+e(value)+'</span>'; }
 
 class DemoStore {
   constructor() {
-    this.revision=0; this.rules=new Map(); this.commits=[]; this.seen=new Map(); this.agents=new Map();
-    this.queue=[]; this.scheduled=false;
-    const groups=[
-      [["antigravity","global","response.structure","Lead with the recommended action, then summarize key trade-offs.","When presenting technical decisions"],
-       ["claude","coding","coding.diffs","Keep pull requests focused and run the affected test suite before committing.","During implementation"]],
-      [["codex","research","research.evidence","Tie every benchmark claim to reproducible commands and raw measurements.","When drafting evaluation results"],
-       ["opencode","coding","coding.toolchain","Preserve existing formatter, linter, and lockfile conventions in each repository.","When editing an existing codebase"]],
-      [["openclaw","life","life.travel","Prefer morning high-speed trains for intercity trips under four hours.","Same-day travel planning"],
-       ["antigravity","writing","writing.prior","Keep weekly engineering status notes concise and action-oriented.","Weekly updates"]],
-      [["claude","writing","writing.updates","Write detailed weekly engineering status notes with full examples.","Weekly updates"],
-       ["web-app","apps","apps.theme","Sync dark appearance and keyboard shortcut bindings across workspaces.","Product UI preferences"]]
+    this.revision = 0;
+    this.rules = new Map();
+    this.commits = [];
+    this.seen = new Map();
+    const oneYearIso = new Date(Date.now() + 365 * 86400_000).toISOString();
+    const seedGroups = [
+      [
+        {
+          agent_id: "trip-packing-miniapp",
+          scope: "life",
+          domains: ["personal-life"],
+          rule_id: "capsule.passport",
+          text: "Renew passport six months before winter international conference submission.",
+          condition: "Saved inside dormant Trip Mini-App",
+          remind_at: oneYearIso
+        },
+        {
+          agent_id: "canon-harvest",
+          scope: "global",
+          domains: ["ui-taste", "personal-apps"],
+          rule_id: "ui.borderless",
+          text: "Use borderless #f5f5f7 soft tiles on a crisp #ffffff canvas without 1px card cages.",
+          condition: "Harvested from CLAUDE.md"
+        }
+      ],
+      [
+        {
+          agent_id: "codex",
+          scope: "coding",
+          domains: ["coding"],
+          rule_id: "coding.tests",
+          text: "Run affected unit and concurrency tests before committing backend changes.",
+          condition: "During implementation"
+        },
+        {
+          agent_id: "openclaw",
+          scope: "life",
+          domains: ["personal-life"],
+          rule_id: "life.trains",
+          text: "Prefer morning high-speed trains over flights for intercity trips under four hours.",
+          condition: "Same-day travel planning"
+        }
+      ],
+      [
+        {
+          agent_id: "antigravity",
+          scope: "writing",
+          domains: ["writing"],
+          rule_id: "writing.concise",
+          text: "Keep weekly engineering status notes concise and lead with the decision.",
+          condition: "Weekly status updates"
+        },
+        {
+          agent_id: "claude",
+          scope: "writing",
+          domains: ["writing"],
+          rule_id: "writing.detailed",
+          text: "Write detailed weekly engineering status notes with full background context.",
+          condition: "Weekly status updates"
+        }
+      ]
     ];
-    groups.forEach((group,index)=>this.commit(group.map(([agent_id,scope,rule_id,text,condition])=>({
-      agent_id,scope,rule_id,text,condition,kind:"upsert",idempotency_key:"demo/"+rule_id
-    })),new Date(Date.now()-(4-index)*3600000).toISOString()));
-  }
-  ingest(event) {
-    return new Promise((resolve)=>{
-      this.queue.push({event,resolve});
-      if (!this.scheduled) { this.scheduled=true; queueMicrotask(()=>this.flush()); }
+    seedGroups.forEach((group, idx) => {
+      this.commit(
+        group.map((ev) => ({ ...ev, kind: "upsert", idempotency_key: "seed/" + ev.rule_id })),
+        new Date(Date.now() - (3 - idx) * 3600_000).toISOString()
+      );
     });
   }
-  flush() {
-    const jobs=this.queue.splice(0,256);
-    const receipts=this.commit(jobs.map(({event})=>event));
-    jobs.forEach(({resolve},i)=>resolve(receipts[i]));
-    this.scheduled=this.queue.length>0;
-    if (this.scheduled) queueMicrotask(()=>this.flush());
-  }
+
   subjects(text) {
-    const stop=new Set(["always","never","use","avoid","prefer","concise","brief","short","detailed","verbose","long","the","and","for","with","when","write","keep"]);
-    return new Set((text.toLowerCase().match(/[\p{L}\p{N}]{2,}/gu)||[]).filter(word=>!stop.has(word)));
+    const stop = new Set(["always","never","use","avoid","prefer","concise","brief","short","detailed","verbose","long","the","and","for","with","when","write","keep","full"]);
+    return new Set((String(text || "").toLowerCase().match(/[\p{L}\p{N}]{3,}/gu) || []).filter((w) => !stop.has(w)));
   }
+
   stance(text) {
-    const lower=text.toLowerCase();
-    return [this.sign(lower,/\b(concise|brief|short)\b|简洁/,/\b(detailed|verbose|long)\b|详细/),
-      this.sign(lower,/\balways\b|始终/,/\bnever\b|绝不/),this.sign(lower,/\b(use|prefer)\b|使用/,/\b(avoid|never)\b|避免/)];
+    const s = String(text || "").toLowerCase();
+    const sign = (y, n) => Number(y.test(s)) - Number(n.test(s));
+    return [
+      sign(/\b(concise|brief|short)\b|简洁/, /\b(detailed|verbose|long)\b|详细/),
+      sign(/\b(always|must)\b|始终/, /\b(never|avoid)\b|禁止|不要/)
+    ];
   }
-  sign(text,yes,no) { return Number(yes.test(text))-Number(no.test(text)); }
-  commit(events,now=new Date().toISOString(),inverse=null,target=null) {
-    const start=performance.now(), revision=this.revision+1, commit_id=id(), changes=new Map(), records=[], notes=new Set(), agents=new Set();
-    const receipts=events.map(event=>{
-      const key=event.idempotency_key;
-      if (this.seen.has(key)) return {...this.seen.get(key),status:"already_processed",latency_us:Math.round((performance.now()-start)*1000)};
-      let rule_id=event.rule_id, conflicts=[], eventChanges=[];
-      if (inverse) eventChanges=inverse;
-      else if (event.kind!=="observation") {
-        if (event.kind!=="delete") {
-          const subjects=this.subjects(event.text), stance=this.stance(event.text), matches=[];
-          for (const rule of this.rules.values()) {
-            if (!isActive(rule)||rule.scope!==event.scope||rule.id===rule_id||
-                (rule.project&&event.project&&rule.project!==event.project)) continue;
-            const other=this.subjects(rule.text), shared=[...subjects].filter(word=>other.has(word)).length;
-            if (!shared) continue;
-            const otherStance=this.stance(rule.text);
-            if (stance.some((value,i)=>value*otherStance[i]<0)) conflicts.push("Potential contradiction with rule "+rule.id);
-            else if (!rule_id && (rule.project||null)===(event.project||null) && stance.every((value,i)=>value===otherStance[i])) {
-              const score=shared/(subjects.size+other.size-shared);
-              if (score>=.65 && (shared>=2 || (shared===subjects.size && shared===other.size))) matches.push([score,rule.id]);
+
+  commit(events, nowIso = new Date().toISOString(), inverse = null, target = null) {
+    const start = performance.now();
+    const revision = this.revision + 1;
+    const commit_id = uid();
+    const changes = new Map();
+    const records = [];
+    const notes = new Set();
+    const agents = new Set();
+
+    const receipts = events.map((ev) => {
+      if (this.seen.has(ev.idempotency_key)) {
+        return { ...this.seen.get(ev.idempotency_key), status: "already_processed" };
+      }
+      let rule_id = ev.rule_id;
+      const conflicts = [];
+      let evChanges = [];
+
+      if (inverse) {
+        evChanges = inverse;
+      } else if (ev.kind === "delete") {
+        const before = this.rules.get(rule_id) || null;
+        const after = before ? { ...before, active: false, revision, updated_at: nowIso } : null;
+        if (before) evChanges = [{ rule_id, before, after }];
+      } else {
+        const subj = this.subjects(ev.text);
+        const st = this.stance(ev.text);
+        for (const existing of this.rules.values()) {
+          if (!existing.active || existing.id === rule_id || existing.scope !== ev.scope) continue;
+          const other = this.subjects(existing.text);
+          const shared = [...subj].filter((w) => other.has(w)).length;
+          if (shared >= 2) {
+            const ost = this.stance(existing.text);
+            if (st.some((v, i) => v * ost[i] < 0)) {
+              conflicts.push("Potential contradiction with " + existing.id);
             }
           }
-          matches.sort((a,b)=>b[0]-a[0]||a[1].localeCompare(b[1]));
-          rule_id ||= matches[0]?.[1] || "demo-"+id();
         }
-        const before=this.rules.get(rule_id)||null;
-        const after=event.kind==="delete" ? (before ? {...before,active:false,agent_id:event.agent_id,source_id:key,revision,updated_at:now} : null) :
-          {id:rule_id,scope:event.scope,project:event.project||null,text:event.text,evidence:event.evidence||"",
-            condition:event.condition||null,priority:event.priority||0,expires_at:event.expires_at||null,
-            active:event.active??true,agent_id:event.agent_id,source_id:key,revision,updated_at:now,attributes:event.attributes||{}};
-        if (before||after) eventChanges=[{rule_id,before,after}];
+        rule_id ||= "rule-" + uid().slice(0, 8);
+        const before = this.rules.get(rule_id) || null;
+        const after = {
+          id: rule_id,
+          scope: ev.scope || "global",
+          domains: ev.domains?.length ? ev.domains : ["coding"],
+          project: ev.project || null,
+          text: ev.text,
+          condition: ev.condition || null,
+          remind_at: ev.remind_at || null,
+          expires_at: ev.expires_at || null,
+          active: ev.active ?? true,
+          agent_id: ev.agent_id || "sandbox",
+          revision,
+          updated_at: nowIso
+        };
+        evChanges = [{ rule_id, before, after }];
       }
-      for (const change of eventChanges) {
-        if (change.after) this.rules.set(change.rule_id,change.after); else this.rules.delete(change.rule_id);
-        const prior=changes.get(change.rule_id);
-        changes.set(change.rule_id,prior ? {...change,before:prior.before} : change);
+
+      for (const ch of evChanges) {
+        if (ch.after) this.rules.set(ch.rule_id, ch.after);
+        else this.rules.delete(ch.rule_id);
+        const prev = changes.get(ch.rule_id);
+        changes.set(ch.rule_id, prev ? { ...ch, before: prev.before } : ch);
       }
-      conflicts.forEach(note=>notes.add(note)); agents.add(event.agent_id);
-      const event_id=id(), status=inverse?"reverted":conflicts.length?"merged_with_conflict":"merged";
-      const receipt={revision,commit_id,event_id,status,rule_id,conflict_notes:conflicts,latency_us:Math.round((performance.now()-start)*1000)};
-      this.seen.set(key,receipt); records.push({event_id,event,changes:eventChanges,receipt});
-      const agent=this.agents.get(event.agent_id);
-      this.agents.set(event.agent_id,{agent_id:event.agent_id,event_count:(agent?.event_count||0)+1,last_seen:now,last_revision:revision});
+
+      conflicts.forEach((n) => notes.add(n));
+      agents.add(ev.agent_id || "sandbox");
+      const status = inverse ? "reverted" : conflicts.length ? "merged_with_conflict" : "merged";
+      const receipt = { revision, commit_id, rule_id, status, conflict_notes: conflicts };
+      this.seen.set(ev.idempotency_key, receipt);
+      records.push({ event: ev, receipt });
       return receipt;
     });
+
     if (!records.length) return receipts;
-    this.revision=revision;
-    const deltas=[...changes.values()];
-    this.commits.unshift({revision,commit_id,kind:inverse?"revert":"merge",target,status:inverse?"reverted":notes.size?"merged_with_conflict":"merged",
-      event_count:records.length,agent_ids:[...agents],conflict_notes:[...notes],created_at:now,latency_us:Math.round((performance.now()-start)*1000),
-      rule_ids:deltas.map(d=>d.rule_id),before_json:deltas.map(d=>d.before),after_json:deltas.map(d=>d.after),events:records});
+    this.revision = revision;
+    const deltas = [...changes.values()];
+    this.commits.unshift({
+      revision,
+      commit_id,
+      kind: inverse ? "revert" : "merge",
+      target,
+      status: inverse ? "reverted" : notes.size ? "merged_with_conflict" : "merged",
+      event_count: records.length,
+      agent_ids: [...agents],
+      conflict_notes: [...notes],
+      created_at: nowIso,
+      latency_us: Math.max(6, Math.round((performance.now() - start) * 1000)),
+      rule_ids: deltas.map((d) => d.rule_id),
+      before_json: deltas.map((d) => d.before),
+      after_json: deltas.map((d) => d.after),
+      events: records
+    });
     return receipts;
   }
+
+  ingest(event) {
+    return Promise.resolve(this.commit([event])[0]);
+  }
+
   revert(commit_id) {
-    const commit=this.commits.find(item=>item.commit_id===commit_id);
-    if (!commit || !commit.rule_ids.length) throw new Error(t("noMerges"));
-    const inverse=commit.rule_ids.map((rule_id,i)=>{
-      const before=this.rules.get(rule_id)||null, expected=commit.after_json[i];
-      const comparable=(rule)=>rule?JSON.stringify({...rule,revision:0}):"null";
-      if (comparable(before)!==comparable(expected)) throw new Error(lang==="zh"?"该规则已更新，请先撤销较新的变更。":"Revert the newer change to this rule first.");
-      const target=commit.before_json[i];
-      return {rule_id,before,after:target?{...target,revision:this.revision+1}:null};
-    });
-    return this.commit([{agent_id:"canon-revert",kind:"revert",idempotency_key:id()}],new Date().toISOString(),inverse,commit_id)[0];
-  }
-  export(format) {
-    const rules=[...this.rules.values()];
-    if (format==="json") return JSON.stringify({owner:"demo",revision:this.revision,rules,commits:this.commits},null,2);
-    const memory=rules.map(r=>"## "+r.id+", "+r.scope+"\n\n"+r.text+"\n\nAgent: "+r.agent_id+", Revision "+r.revision+(r.condition?"\n\nCondition: "+r.condition:"")+"\n").join("\n");
-    const history=this.commits.map(c=>"## Revision "+c.revision+", "+c.status+"\n\n"+c.agent_ids.join(", ")+", "+c.event_count+" events\n\n"+String.fromCharCode(96,96,96)+"json\n"+JSON.stringify(c,null,2)+"\n"+String.fromCharCode(96,96,96)).join("\n\n");
-    return "# Canon memory\n\nOwner **demo**, Revision **"+this.revision+"**\n\n"+memory+"\n# Merge history\n\n"+history;
+    const c = this.commits.find((x) => x.commit_id === commit_id);
+    if (!c) throw new Error("Commit not found");
+    const inv = c.rule_ids.map((rid, idx) => ({
+      rule_id: rid,
+      before: this.rules.get(rid) || null,
+      after: c.before_json[idx] ? { ...c.before_json[idx], revision: this.revision + 1 } : null
+    }));
+    return this.commit([{ agent_id: "canon-revert", kind: "revert", idempotency_key: uid() }], new Date().toISOString(), inv, commit_id)[0];
   }
 }
-let demo;
-class APIError extends Error { constructor(status,message) { super(message); this.status=status; } }
-async function api(path,options={}) {
-  const url=new URL(path,location.href);
-  if (state.owner) url.searchParams.set("owner",state.owner);
-  const headers={Accept:"application/json"};
-  if (state.token) headers.Authorization="Bearer "+state.token;
-  if (options.body) headers["Content-Type"]="application/json";
-  const reply=await fetch(url,{...options,headers,cache:"no-store",signal:AbortSignal.timeout(7000)});
-  if (!reply.ok) {
-    const detail=await reply.json().catch(()=>({}));
-    throw new APIError(reply.status,detail.error||reply.statusText);
+
+let demo = new DemoStore();
+
+class APIError extends Error {
+  constructor(status, message) { super(message); this.status = status; }
+}
+
+async function api(path, options = {}) {
+  const url = new URL(path, location.href);
+  if (state.owner) url.searchParams.set("owner", state.owner);
+  const headers = { Accept: "application/json" };
+  if (state.token) headers.Authorization = "Bearer " + state.token;
+  if (options.body) headers["Content-Type"] = "application/json";
+  const res = await fetch(url, { ...options, headers, cache: "no-store", signal: AbortSignal.timeout(6000) });
+  if (!res.ok) {
+    const detail = await res.json().catch(() => ({}));
+    throw new APIError(res.status, detail.error || res.statusText);
   }
-  if (options.download) return reply.text();
-  if (!(reply.headers.get("content-type")||"").includes("application/json")) throw new APIError(404,"Canon API unavailable");
-  return reply.json();
+  if (options.download) return res.text();
+  return res.json();
 }
-function demoMode() {
-  demo ||= new DemoStore();
-  state.mode="demo"; state.error=""; refresh().catch(handleError);
-}
-async function init() {
-  if (!/^https?:$/.test(location.protocol)) { demoMode(); return; }
-  let known=false;
+
+async function detectLiveServer() {
+  if (!/^https?:$/.test(location.protocol)) return;
   try {
-    const health=await fetch("/health",{cache:"no-store",signal:AbortSignal.timeout(2200)});
-    known=health.ok && (await health.json().catch(()=>null))?.service==="canon";
-  } catch {}
-  if (!known) { demoMode(); return; }
-  state.mode="live";
-  try { await refresh(); }
-  catch (error) { handleError(error); }
-}
-function handleError(error) {
-  if (state.mode!=="demo" && error.status===401) { state.error="auth"; render(); }
-  else {
-    const changed=state.error!=="unavailable";
-    state.error=state.mode==="live"?"unavailable":"";
-    render();
-    if (changed) notify(error.message||t("unavailable"),true);
-  }
-}
-async function refresh(force=false) {
-  if (state.mode==="demo") {
-    state.rules=[...demo.rules.values()].sort((a,b)=>b.revision-a.revision||b.priority-a.priority);
-    state.commits=demo.commits; state.agents=[...demo.agents.values()].sort((a,b)=>b.last_seen.localeCompare(a.last_seen));
-    state.revision=demo.revision; render(); return;
-  }
-  if (state.mode!=="live") return;
-  if (!force && state.refreshing) return state.refreshing;
-  const epoch=state.epoch, request=++state.refreshID;
-  const pending=Promise.all([api("/v1/rules?include_inactive=true"),api("/v1/merges?limit=60"),api("/v1/agents")])
-    .then(([rules,merges,agents])=>{
-      if (epoch!==state.epoch||request!==state.refreshID) return;
-      Object.assign(state,{rules:rules.rules,commits:merges.commits,agents:agents.agents,revision:rules.revision,defaultOwner:rules.owner||"default",error:""});
-      render();
-    })
-    .catch((error)=>{ if (epoch===state.epoch&&request===state.refreshID) throw error; })
-    .finally(()=>{ if (state.refreshing===pending) state.refreshing=null; });
-  state.refreshing=pending;
-  return pending;
-}
-function go(tab) { if (tabs.includes(tab)) location.hash=tab; }
-function renderHero() {
-  const hero=$("hero");
-  const show=state.mode==="demo"&&state.tab==="memory";
-  hero.hidden=!show;
-  if (!show) return;
-  const activeMethod=installMethods.find(m=>m.id===state.installTab)||installMethods[0];
-  hero.innerHTML=
-    '<div class="hero-eyebrow"><span class="hero-badge">'+icon("flash")+e(t("heroBadge"))+'</span><span class="hero-subbadge">'+e(t("heroSub"))+'</span><span class="hero-subbadge">MIT License</span></div>'+
-    '<div class="hero-grid">'+
-      '<div class="hero-copy"><h2>'+e(t("heroTitle"))+'</h2><p>'+e(t("heroDesc"))+'</p>'+
-        '<div class="hero-ctas">'+
-          extLink(t("ctaGithub"),"github",LINKS.github,"button primary")+
-          extLink(t("ctaNpm"),"box",LINKS.npm,"button")+
-          extLink(t("ctaClawhub"),"spark",LINKS.clawhub,"button")+
-          extLink(t("ctaReleases"),"download",LINKS.releases,"button")+
-        '</div>'+
-      '</div>'+
-      '<div class="install-box">'+
-        '<div class="install-tabs">'+installMethods.map(m=>
-          '<button type="button" data-action="install-tab" data-id="'+e(m.id)+'" aria-pressed="'+(m.id===activeMethod.id)+'">'+e(t(m.label))+'</button>'
-        ).join("")+'</div>'+
-        '<div class="install-cmd"><code>'+e(activeMethod.cmd)+'</code>'+button(t("copyCmd"),"copy","copy-raw",activeMethod.cmd,"button")+'</div>'+
-        '<div class="install-hint"><span>'+e(t("installHint"))+'</span></div>'+
-      '</div>'+
-    '</div>'+
-    '<div class="hero-foot"><span>'+e(t("sandboxNote"))+'</span><div class="agent-setup">'+
-      button(t("tryConcurrency"),"flash","jump-lab","","button subtle")+
-      button(t("viewIntegrations"),"agents","jump-agents","","button subtle")+
-    '</div></div>';
-}
-function renderRules() {
-  const query=state.query.trim().toLowerCase();
-  const matching=state.rules.filter(r=>(state.scope==="all"||state.scope===r.scope)&&
-    (!query||[r.text,r.condition,r.scope,scopeName(r.scope),r.project,r.agent_id,r.evidence].some(v=>v?.toLowerCase().includes(query))));
-  $("rule-count").textContent=fmt(matching.length);
-  $("filters").innerHTML=["all",...new Set([...scopes,...state.rules.map(r=>r.scope)])].map(scope=>
-    '<button type="button" data-action="filter" data-id="'+e(scope)+'" aria-pressed="'+(state.scope===scope)+'">'+e(scope==="all"?t("all"):scopeName(scope))+'</button>').join("");
-  $("rules").innerHTML=matching.map(r=>{
-    const enabled=isActive(r);
-    const switcher='<button type="button" class="switch" role="switch" aria-checked="'+enabled+'" aria-label="'+e(t("toggle"))+'" data-action="toggle" data-id="'+e(r.id)+'"></button>';
-    return '<article class="rule'+(enabled?"":" inactive")+'"><div class="rule-top"><div class="rule-tags">'+
-      tag(scopeName(r.scope),safeScope(r.scope))+(r.project?tag(r.project):"")+(!enabled?tag(t("inactive")):"")+
-      '</div>'+switcher+'</div><p class="rule-text">'+e(r.text)+'</p>'+(r.condition?'<p class="condition">'+e(r.condition)+'</p>':"")+
-      '<div class="rule-foot"><div class="rule-tags">'+tag(r.agent_id)+'<span>r'+e(r.revision)+'</span></div><div class="rule-actions">'+
-      button(t("edit"),"edit","edit",r.id,"button icon-only")+button(t("delete"),"trash","delete",r.id,"button icon-only")+'</div></div></article>';
-  }).join("")||empty(state.mode==="connecting"?"loading":"noRules");
-}
-function renderActivity() {
-  $("activity").innerHTML=state.commits.slice(0,5).map(c=>'<article><span class="activity-icon'+(c.conflict_notes.length?" amber":"")+'">'+
-    icon(c.conflict_notes.length?"conflict":c.kind==="revert"?"history":"merges")+'</span><div><strong>'+
-    e(c.agent_ids.slice(0,2).join(", "))+(c.agent_ids.length>2?" +"+(c.agent_ids.length-2):"")+
-    '</strong><small>'+e(labelStatus(c.status))+', '+fmt(c.event_count)+' '+e(t(c.event_count===1?"event":"events"))+
-    '<br>'+e(time(c.created_at))+'</small></div></article>').join("")||empty("noMerges");
-}
-function renderFeed() {
-  const target=$(state.tab==="merges"?"merge-feed":"history-feed");
-  const expanded=new Set([...target.querySelectorAll("details[open]")].map(detail=>detail.dataset.commit));
-  const feed=state.commits.map(c=>{
-    const effects=(c.events||[]).map(({event,receipt})=>'<li><strong>'+e(event.agent_id)+'</strong>, '+e(event.kind)+
-      ', '+e(event.text||receipt.rule_id||event.evidence||"")+'</li>').join("");
-    return '<article class="commit panel"><div class="commit-title"><div><h2>'+e(t("revision"))+' '+e(c.revision)+'</h2><div class="commit-meta">'+
-      chip(labelStatus(c.status),c.conflict_notes.length?"conflict":c.kind==="revert"?"reverted":"")+
-      '<span>'+fmt(c.event_count)+' '+e(t(c.event_count===1?"event":"events"))+'</span><span>'+fmt(c.latency_us)+' µs</span><span>'+e(time(c.created_at))+'</span></div></div>'+
-      (c.rule_ids.length?button(t("revert"),"history","revert",c.commit_id):"")+'</div><p>'+e(c.agent_ids.join(", "))+'</p>'+
-      (c.conflict_notes.length?'<div class="conflict-box">'+c.conflict_notes.map(e).join("<br>")+'</div>':"")+
-      (effects?'<details data-commit="'+e(c.commit_id)+'"'+(expanded.has(c.commit_id)?" open":"")+'><summary>'+e(t("details"))+'</summary><ul>'+effects+'</ul></details>':"")+'</article>';
-  }).join("")||'<div class="panel">'+empty("noMerges")+'</div>';
-  target.innerHTML=feed;
-}
-function renderAgents() {
-  $("agent-cards").innerHTML=catalog.map(agent=>{
-    const snippet=setup(agent.id).split("\n")[0];
-    let actions=button(t("copy"),"copy","copy",agent.id);
-    if (agent.id==="antigravity") actions=button(t("copyNative"),"copy","copy","antigravity")+button(t("copyHttp"),"copy","copy","antigravity-http");
-    else if (agent.id==="claude") actions=button(t("copyPlugin"),"copy","copy","claude-plugin")+button(t("copyNative"),"copy","copy","claude");
-    else if (agent.id==="cursor") actions=button(t("copyNative"),"copy","copy","cursor")+button(t("copyHttp"),"copy","copy","cursor-http");
-    if (agent.href) actions+=extLink(t("openLink"),"external",agent.href,"button subtle");
-    return '<article class="agent-card panel"><div><div class="agent-title"><div class="agent-title-left"><span class="agent-icon">'+icon(agent.icon)+
-      '</span><h2>'+e(agent.name)+'</h2></div></div><p style="margin-top:9px">'+e(t(agent.id+"Desc"))+'</p></div>'+
-      '<div style="display:grid;gap:9px"><div class="agent-snippet" title="'+e(snippet)+'">'+e(snippet)+'</div><div class="agent-setup">'+actions+'</div></div></article>';
-  }).join("");
-  $("agent-table").innerHTML=state.agents.map(a=>'<tr><td>'+e(a.agent_id)+'</td><td>'+fmt(a.event_count)+'</td><td>'+e(a.last_revision)+'</td><td>'+e(time(a.last_seen))+'</td></tr>').join("")||
-    '<tr><td colspan="4">'+empty("noAgents")+'</td></tr>';
-}
-function renderLab() {
-  $("fire").innerHTML=icon("flash")+e(t("fire"));
-  $("fire").disabled=state.lab?.running||state.mode==="connecting"||!!state.error;
-  const lab=state.lab;
-  const requests=lab?.slots.filter(x=>x.status!=="pending")||[];
-  const elapsed=lab?.elapsed||0;
-  const largest=Math.max(0,...Object.values(requests.reduce((groups,r)=>{
-    if(r.receipt&&r.status!=="already_processed") groups[r.receipt.commit_id]=(groups[r.receipt.commit_id]||0)+1; return groups;
-  },{})));
-  const latencies=requests.map(r=>r.ms).sort((a,b)=>a-b);
-  const p95=latencies[Math.ceil(latencies.length*.95)-1];
-  const metrics=[[t("settled"),requests.length+"/32"],[t("throughput"),elapsed?fmt(1000*requests.length/elapsed):"—"],
-    [t("batch"),largest||"—"],["p95 "+t("latency"),p95==null?"—":fmt(p95)+" ms"]];
-  $("lab-display").innerHTML='<p>'+e(t("labScope"))+'</p><div class="lab-grid">'+Array.from({length:32},(_,i)=>{
-    const slot=lab?.slots[i], status=slot?.status;
-    return '<span class="'+(status||"")+'" title="'+(i+1)+(status&&status!=="pending"?", "+e(labelStatus(status)):"")+'"></span>';
-  }).join("")+'</div><div class="legend"><span style="--key:#4ba6bc">'+e(t("merged"))+'</span><span style="--key:#8288ed">'+e(t("retry"))+
-    '</span><span style="--key:#d48940">'+e(t("conflict"))+'</span><span style="--key:#ff8494">'+e(t("failed"))+'</span></div><div class="lab-metrics">'+
-    metrics.map(([name,value])=>'<div><small>'+e(name)+'</small><strong>'+e(value)+'</strong></div>').join("")+'</div>'+
-    (lab?.results?.length?'<div class="lab-result"><strong>'+e(t("result"))+'</strong><ul>'+lab.results.map(r=>'<li>'+e(r.text)+'</li>').join("")+'</ul></div>':"")+
-    (lab?.error?'<p role="alert">'+e(lab.error)+'</p>':"");
-}
-function render() {
-  document.documentElement.lang=lang==="zh"?"zh-CN":"en";
-  document.querySelectorAll("[data-i]").forEach(node=>node.textContent=t(node.dataset.i));
-  document.querySelectorAll("[data-lang]").forEach(node=>node.setAttribute("aria-pressed",node.dataset.lang===lang));
-  $("nav").innerHTML=tabs.map(tab=>'<button type="button" data-action="tab" data-id="'+tab+'" aria-current="'+(state.tab===tab)+'">'+icon(tab)+e(t(tab))+'</button>').join("");
-  $("rail-links").innerHTML='<small>'+e(t("ecosystem"))+'</small>'+ecoLinks.map(item=>
-    '<a href="'+e(item.href)+'" target="_blank" rel="noopener noreferrer"><span>'+icon(item.icon)+e(item.labelKey?t(item.labelKey):item.label)+'</span>'+icon("external")+'</a>'
-  ).join("");
-  $("eco-bar").innerHTML=ecoLinks.map(item=>
-    '<a class="eco-pill" href="'+e(item.href)+'" target="_blank" rel="noopener noreferrer">'+icon(item.icon)+'<span>'+e(item.labelKey?t(item.labelKey):item.label)+'</span></a>'
-  ).join("");
-  for (const tab of tabs) $("panel-"+tab).hidden=state.tab!==tab;
-  $("page-title").textContent=t(state.tab); $("page-description").textContent=t(state.tab+"Desc");
-  $("owner-label").textContent=state.mode==="demo"?t("sandbox"):t("owner");
-  $("owner").textContent=state.mode==="demo"?"local-browser":state.owner||state.defaultOwner;
-  $("owner-icon").innerHTML=icon(state.mode==="demo"?"spark":"person");
-  $("revision").textContent=t("revision")+" "+fmt(state.revision);
-  $("new-rule").innerHTML=icon("add")+e(t("new")); $("new-rule").hidden=state.tab!=="memory"; $("new-rule").disabled=state.mode==="connecting"||!!state.error;
-  $("connection").innerHTML='<span class="dot '+(state.error?"offline":state.mode==="demo"?"demo":state.mode==="live"?"":"offline")+'"></span>'+
-    e(t(state.error?"offline":state.mode));
-  $("connection").disabled=state.mode==="demo";
-  $("banner").hidden=!state.error;
-  if (state.error) $("banner").innerHTML=icon("conflict")+e(t(state.error));
-  renderHero();
-  $("search-icon").innerHTML=icon("search"); $("search").placeholder=t("search"); $("search").setAttribute("aria-label",t("search"));
-  $("close-rule").innerHTML=$("close-connection").innerHTML=icon("close");
-  $("close-rule").setAttribute("aria-label",t("close")); $("close-connection").setAttribute("aria-label",t("close"));
-  $("scope-list").innerHTML=scopes.map(scope=>'<option value="'+scope+'"></option>').join("");
-  if (state.tab==="memory") {
-    $("stats").innerHTML=[[t("active"),state.rules.filter(isActive).length,"memory"],[t("connected"),state.agents.length,"agents"],[t("revision"),state.revision,"merges"]]
-      .map(([name,n,symbol])=>'<div class="stat"><div class="stat-header">'+e(name)+icon(symbol)+'</div><strong>'+fmt(n)+'</strong></div>').join("");
-    renderRules(); renderActivity();
-  } else if (state.tab==="agents") renderAgents();
-  else {
-    renderFeed();
-    if (state.tab==="history") {
-      $("export-md").innerHTML=icon("download")+e(t("exportMD")); $("export-json").innerHTML=icon("download")+e(t("exportJSON"));
-      renderLab();
+    const r = await fetch("/health", { cache: "no-store", signal: AbortSignal.timeout(1600) });
+    if (r.ok && (await r.json().catch(() => null))?.service === "canon") {
+      state.mode = "live";
+      await refresh();
     }
+  } catch {
+    state.mode = "demo";
   }
 }
-function openRule(rule=null) {
-  const form=$("rule-form"); form.reset(); state.editing=rule;
-  $("form-title").textContent=t(rule?"edit":"new");
-  for (const field of ["text","scope","project","condition","evidence","priority"]) form.elements[field].value=rule?.[field]??(field==="scope"?"global":field==="priority"?0:"");
-  if (rule?.expires_at) {
-    const date=new Date(rule.expires_at);
-    form.elements.expires_at.value=new Date(date-date.getTimezoneOffset()*60000).toISOString().slice(0,16);
+
+async function refresh() {
+  if (state.mode === "demo") {
+    state.rules = [...demo.rules.values()].sort((a, b) => b.revision - a.revision);
+    state.commits = demo.commits;
+    state.revision = demo.revision;
+    render();
+    return;
+  }
+  try {
+    const [rules, merges] = await Promise.all([
+      api("/v1/rules?include_inactive=true"),
+      api("/v1/merges?limit=40")
+    ]);
+    state.rules = rules.rules || [];
+    state.commits = merges.commits || [];
+    state.revision = rules.revision || 0;
+    state.defaultOwner = rules.owner || "default";
+    state.error = "";
+  } catch (err) {
+    if (err.status === 401) state.error = "auth";
+    else notify(err.message, true);
+  }
+  render();
+}
+
+function nowMs() {
+  return Date.now() + state.clockOffsetMs;
+}
+
+function ruleState(rule) {
+  if (!rule.active) return "inactive";
+  const cur = nowMs();
+  if (rule.expires_at && Date.parse(rule.expires_at) <= cur) return "inactive";
+  if (rule.remind_at) {
+    return Date.parse(rule.remind_at) <= cur ? "due" : "scheduled";
+  }
+  return "active";
+}
+
+function effectiveDomains(rule) {
+  if (Array.isArray(rule.domains) && rule.domains.length) return rule.domains;
+  const map = { coding: ["coding"], life: ["personal-life"], writing: ["writing"], apps: ["personal-apps", "ui-taste"], research: ["research"], global: ["all"] };
+  return map[rule.scope] || ["all"];
+}
+
+function renderStage() {
+  const tabsHtml = t("stageTabs").map(([id, label]) =>
+    `<button type="button" role="tab" data-action="stage-tab" data-id="${id}" aria-selected="${state.stageTab === id}">${e(label)}</button>`
+  ).join("");
+
+  let bodyHtml = "";
+  if (state.stageTab === "capsule") {
+    const steps = lang === "zh"
+      ? [["day1", "第 1 天：低频小应用写入后休眠"], ["month6", "第 6 个月：静默潜伏，零上下文干扰"], ["year1", "1 年后：在当天活跃助手置顶唤醒"]]
+      : [["day1", "Day 1: Saved in Rarely Used Mini-App"], ["month6", "Month 6: Quiet Incubation (Zero Bloat)"], ["year1", "1 Year Later: Woken in Active Assistant"]];
+    const step = state.capsuleStep;
+    const leftCopy = {
+      day1: lang === "zh"
+        ? ["出行清单小应用托付远期约定", "你在一年才打开一次的出行小应用里顺手记下「明年冬令营截稿半年前提醒我换护照」。小应用写入 Canon（带 remind_at: +365d）后即可彻底关闭。"]
+        : ["A throwaway mini-app entrusts a 1-year reminder", "Inside a Trip Packing mini-app you open once a year, you leave a note: 'Renew passport 6 months before winter conference.' Canon stores it with remind_at: +365d, and the mini-app goes dormant."],
+      month6: lang === "zh"
+        ? ["潜伏期零 Prompt 噪音，主动搜仍可查", "在随后的 11 个月里，无论是写代码的 Codex 还是日常聊天的 OpenClaw，常规召回都不会被未到期的远期提醒干扰；但若你主动问起「护照」，Canon 仍能精确检出。"]
+        : ["Zero prompt clutter for 364 days", "During the next 11 months, future time capsules stay silent during ordinary turns so your daily prompts stay lean—yet remain searchable whenever you explicitly ask about 'passport'."],
+      year1: lang === "zh"
+        ? ["到期当天，借由活跃入口自动兑现", "1 年后时间窗到达，那个旧小应用依然没被打开过。但你每天在用的 OpenClaw 个人助手一早握手召回时，Canon 自动在上下文最顶部注入 [due] 到期提醒，而编程 Agent 依然严守分域隔离。"]
+        : ["Delivered through whichever assistant you use today", "One year later, the original mini-app is still untouched. The moment your daily OpenClaw assistant recalls context that morning, Canon injects the [due] time capsule at the very top—while keeping coding agents untouched."]
+    }[step];
+
+    const preview = step === "day1"
+      ? `POST /v1/events\n{\n  "agent_id": "trip-packing-miniapp",\n  "scope": "life",\n  "domains": ["personal-life"],\n  "remind_at": "2027-12-21T09:00:00Z",\n  "text": "Renew passport 6 months before winter conference."\n}`
+      : step === "month6"
+        ? `// canon_recall(client_id="openclaw", query="today's agenda")\n- [life] Prefer morning high-speed trains under four hours.\n(0 premature reminders injected)\n\n// canon_recall(client_id="openclaw", query="passport")\n- [scheduled 2027-12-21, life] Renew passport 6 months before winter conference.`
+        : `// canon_recall(client_id="openclaw", query="good morning")\n- [due 2027-12-21, life] Renew passport 6 months before winter conference.\n- [life] Prefer morning high-speed trains under four hours.\n\n// canon_recall(client_id="ulemi-ui", domains=["ui-taste"])\n(0 personal-life leaks)`;
+
+    bodyHtml = `
+      <div class="sub-pills">${steps.map(([id, label]) =>
+        `<button type="button" data-action="capsule-step" data-id="${id}" aria-pressed="${step === id}">${e(label)}</button>`
+      ).join("")}</div>
+      <div class="stage-grid">
+        <div class="stage-card">
+          <div><h3>${e(leftCopy[0])}</h3><p>${e(leftCopy[1])}</p></div>
+          <div class="flow-list">
+            <div class="flow-item">
+              <div class="flow-item-top"><span>Trip Packing Mini-App</span><span class="status-blocked">${lang === "zh" ? "写完即休眠 (11个月未打开)" : "Dormant for 11 months"}</span></div>
+              <strong>remind_at: 2027-12-21 (personal-life)</strong>
+            </div>
+            <div class="flow-item">
+              <div class="flow-item-top"><span>OpenClaw Daily Assistant</span><span class="${step === "year1" ? "status-due" : "status-ok"}">${step === "year1" ? (lang === "zh" ? "已置顶唤醒 [DUE]" : "Surfaced at Top [DUE]") : (lang === "zh" ? "安静潜伏中" : "Incubating Quietly")}</span></div>
+              <strong>${step === "year1" ? (lang === "zh" ? "早间对话自动接力提醒换护照" : "Delivers passport reminder in morning turn") : (lang === "zh" ? "日常上下文保持干净无噪音" : "Daily prompt stays clean until due date")}</strong>
+            </div>
+          </div>
+        </div>
+        <div class="stage-card">
+          <div><h3>${lang === "zh" ? "引擎快照状态与召回输出" : "Snapshot State & Recall Output"}</h3></div>
+          <pre class="code-preview">${e(preview)}</pre>
+        </div>
+      </div>`;
+  } else if (state.stageTab === "firewall") {
+    const clients = [
+      ["coding", "Claude Code / Codex", ["coding", "ui-taste"]],
+      ["assistant", "OpenClaw Assistant", ["personal-life", "communication"]],
+      ["app", "Personal Web App", ["personal-apps", "ui-taste"]]
+    ];
+    const items = [
+      { dom: "ui-taste", title: "Use borderless #f5f5f7 soft tiles on pure #ffffff canvas", src: "CLAUDE.md" },
+      { dom: "coding", title: "Run cargo test and concurrency checks before pushing", src: "codex" },
+      { dom: "personal-life", title: "Prefer morning high-speed trains for trips under 4 hours", src: "openclaw" },
+      { dom: "benchmark", title: "Synthetic benchmark fixture #756 (eval harness)", src: "bench-runner" }
+    ];
+    const activeClient = clients.find((c) => c[0] === state.firewallClient) || clients[0];
+    const allowed = new Set(activeClient[2]);
+    const lines = items.filter((i) => allowed.has(i.dom)).map((i) => `- [${i.dom}] ${i.title}`).join("\n");
+
+    bodyHtml = `
+      <div class="sub-pills">${clients.map(([id, label]) =>
+        `<button type="button" data-action="fw-client" data-id="${id}" aria-pressed="${state.firewallClient === id}">${e(label)}</button>`
+      ).join("")}</div>
+      <div class="stage-grid">
+        <div class="stage-card">
+          <div>
+            <h3>${lang === "zh" ? "握手契约过滤：各司其职，绝不串味" : "Negotiated Manifest Routing"}</h3>
+            <p>${lang === "zh" ? "点击上方客户端切换视角：每个应用只能读写契约允许的域，评测噪音与跨界隐私在快照层直接隔离。" : "Switch clients above: every tool handshakes explicit read/write domains so errands never leak into code and benchmark noise never leaks anywhere."}</p>
+          </div>
+          <div class="flow-list">
+            ${items.map((it) => {
+              const ok = allowed.has(it.dom);
+              return `<div class="flow-item ${ok ? "" : "muted-item"}">
+                <div class="flow-item-top"><span>${e(it.dom)}</span><span class="${ok ? "status-ok" : "status-blocked"}">${ok ? (lang === "zh" ? "允许召回" : "Recalled") : (lang === "zh" ? "契约拦截" : "Filtered Out")}</span></div>
+                <strong>${e(it.title)}</strong>
+              </div>`;
+            }).join("")}
+          </div>
+        </div>
+        <div class="stage-card">
+          <div><h3>${e(activeClient[1])} — canon_recall</h3><p>${lang === "zh" ? "订阅域：" : "Subscribed domains: "}${e(activeClient[2].join(", "))}</p></div>
+          <pre class="code-preview">${e(lines)}</pre>
+        </div>
+      </div>`;
+  } else {
+    bodyHtml = `
+      <div class="stage-grid">
+        <div class="stage-card">
+          <div>
+            <h3>${lang === "zh" ? "装完第 10 秒即拥有完整记忆资产" : "From Scattered Markdown to One Canon in 10 Seconds"}</h3>
+            <p>${lang === "zh" ? "执行 npx -y canon-memory install 时，安装器在本地扫描已有规则文件，自动跳过 API 密钥、合并重复项并按领域归类。" : "Running npx -y canon-memory install scans your existing local instruction files, strips secrets, deduplicates rules, and classifies domains automatically."}</p>
+          </div>
+          <div class="flow-list">
+            <div class="flow-item"><div class="flow-item-top"><span>~/.claude/CLAUDE.md + .cursorrules</span><span class="status-ok">${lang === "zh" ? "提炼 14 条有效偏好" : "14 preferences harvested"}</span></div><strong>ui-taste (5), coding (6), writing (3)</strong></div>
+            <div class="flow-item"><div class="flow-item-top"><span>Secret &amp; Token Guard</span><span class="status-due">${lang === "zh" ? "自动拦截密钥字段" : "API keys excluded"}</span></div><strong>sk-*, ghp_*, Bearer tokens never leave local files</strong></div>
+            <div class="flow-item"><div class="flow-item-top"><span>7 Local Agent Configs</span><span class="status-ok">${lang === "zh" ? "无损备份并接通" : "Wired with backup"}</span></div><strong>Claude Code, Codex, Cursor, Antigravity, OpenClaw, OpenCode, Qwen</strong></div>
+          </div>
+        </div>
+        <div class="stage-card">
+          <div><h3>${lang === "zh" ? "首次安装实况输出" : "First-Run Installer Output"}</h3></div>
+          <pre class="code-preview">$ npx -y canon-memory install
+
+{
+  "daemon": { "status": "started", "url": "http://127.0.0.1:19510" },
+  "targets": ["openclaw", "claude", "codex", "antigravity", "cursor", "opencode", "qwen"],
+  "harvest": {
+    "scanned_files": ["~/.claude/CLAUDE.md", "project/AGENTS.md"],
+    "discovered": 14,
+    "merged": 14,
+    "conflicts": 1,
+    "domains": { "ui-taste": 5, "coding": 6, "writing": 3 }
+  }
+}</pre>
+        </div>
+      </div>`;
+  }
+
+  $("stage").innerHTML = `<div class="pill-tabs" role="tablist">${tabsHtml}</div>${bodyHtml}`;
+}
+
+function renderMoats() {
+  $("moat-tiles").innerHTML = t("moats").map(([label, title, body]) => `
+    <article class="tile">
+      <div class="tile-label">${e(label)}</div>
+      <h3>${e(title)}</h3>
+      <p>${e(body)}</p>
+    </article>`).join("");
+}
+
+function renderWorkspace() {
+  const isLive = state.mode === "live";
+  $("ws-heading").textContent = t(isLive ? "liveTitle" : "sandboxTitle");
+  $("ws-subheading").textContent = t(isLive ? "liveLead" : "sandboxLead");
+
+  const dotCls = state.error ? "dot offline" : isLive ? "dot live" : "dot";
+  const statusText = state.error === "auth" ? t("modeAuth") : t(isLive ? "modeLive" : "modeDemo");
+  const ownerLabel = isLive ? (state.owner || state.defaultOwner) : "browser-sandbox";
+  $("ws-status").innerHTML = `
+    <span class="${dotCls}"></span>
+    <strong>${e(statusText)}</strong>
+    <span class="mono-tag">${e(ownerLabel)}</span>
+    <span class="mono-tag">rev ${e(state.revision)}</span>`;
+
+  $("ws-top-actions").innerHTML = `
+    <button type="button" class="btn btn-white btn-sm" data-action="export" data-id="markdown">${e(t("exportMd"))}</button>
+    <button type="button" class="btn btn-white btn-sm" data-action="export" data-id="json">${e(t("exportJson"))}</button>
+    ${isLive ? `<button type="button" class="btn btn-white btn-sm" data-action="open-conn">${e(t("connectBtn"))}</button>` : ""}
+    <button type="button" class="btn btn-primary btn-sm" data-action="new-rule">${e(t("newMemory"))}</button>`;
+
+  $("ws-tabs").innerHTML = [
+    ["rules", t("tabRules")],
+    ["merges", t("tabMerges")],
+    ["lab", t("tabLab")]
+  ].map(([id, label]) =>
+    `<button type="button" role="tab" data-action="ws-tab" data-id="${id}" aria-selected="${state.wsTab === id}">${e(label)}</button>`
+  ).join("");
+
+  const future = state.clockOffsetMs > 0;
+  $("ws-clock-bar").innerHTML = `
+    <button type="button" data-action="set-clock" data-id="0" aria-pressed="${!future}">${e(t("clockNow"))}</button>
+    <button type="button" data-action="set-clock" data-id="366" aria-pressed="${future}">${e(t("clockFuture"))}</button>`;
+
+  if (state.wsTab === "rules") renderWsRules();
+  else if (state.wsTab === "merges") renderWsMerges();
+  else renderWsLab();
+}
+
+function renderWsRules() {
+  const q = state.query.trim().toLowerCase();
+  const allowedDomains = VIEW_DOMAINS[state.wsView];
+
+  const matchesClient = (r) => {
+    const doms = effectiveDomains(r).filter((d) => d !== r.scope);
+    if (!allowedDomains) return true;
+    return doms.some((d) => allowedDomains.has(d));
+  };
+
+  const visibleRules = state.rules.filter((r) => {
+    if (!matchesClient(r)) return false;
+    if (!q) return true;
+    return [r.text, r.condition, r.scope, r.agent_id, ...(effectiveDomains(r))].some((v) => String(v || "").toLowerCase().includes(q));
+  });
+
+  // Compute simulated canon_recall context for selected client & clock
+  const dueRules = [];
+  const standingRules = [];
+  for (const r of state.rules) {
+    if (!matchesClient(r)) continue;
+    const st = ruleState(r);
+    if (st === "due") dueRules.push(r);
+    else if (st === "active") standingRules.push(r);
+    else if (st === "scheduled" && q && String(r.text || "").toLowerCase().includes(q)) standingRules.push(r);
+  }
+  const recallLines = [
+    ...dueRules.map((r) => `- [due ${String(r.remind_at).slice(0, 10)}, ${r.scope}] ${r.text}`),
+    ...standingRules.map((r) => {
+      const st = ruleState(r);
+      const prefix = st === "scheduled" ? `scheduled ${String(r.remind_at).slice(0, 10)}, ${r.scope}` : r.scope;
+      return `- [${prefix}] ${r.text}${r.condition ? ` (${r.condition})` : ""}`;
+    })
+  ];
+
+  const rowsHtml = visibleRules.map((r) => {
+    const st = ruleState(r);
+    const doms = effectiveDomains(r).filter((d) => d !== r.scope);
+    let timePill = "";
+    if (r.remind_at) {
+      const dateStr = String(r.remind_at).slice(0, 10);
+      timePill = st === "due"
+        ? `<span class="soft-pill due">DUE ${e(dateStr)}</span>`
+        : `<span class="soft-pill blue">Scheduled ${e(dateStr)}</span>`;
+    }
+    return `
+      <article class="rule-row ${st === "inactive" ? "inactive" : ""}">
+        <div class="rule-meta-bar">
+          <div class="badge-group">
+            <span class="soft-pill">${e(r.scope)}</span>
+            ${doms.map((d) => `<span class="soft-pill">${e(d)}</span>`).join("")}
+            ${timePill}
+            <span class="soft-pill">${e(r.agent_id)}</span>
+          </div>
+          <div class="row-actions">
+            <button type="button" class="text-btn" data-action="edit-rule" data-id="${e(r.id)}">${e(t("edit"))}</button>
+            <button type="button" class="text-btn" data-action="delete-rule" data-id="${e(r.id)}">${e(t("del"))}</button>
+            <button type="button" class="switch" role="switch" aria-checked="${r.active}" data-action="toggle-rule" data-id="${e(r.id)}" aria-label="Toggle"></button>
+          </div>
+        </div>
+        <p class="rule-body">${e(r.text)}</p>
+        ${r.condition ? `<p class="rule-cond">${e(r.condition)}</p>` : ""}
+      </article>`;
+  }).join("") || `<div class="empty-note">${e(t("noRecall"))}</div>`;
+
+  $("ws-body").innerHTML = `
+    <div class="sub-pills">
+      <span style="font-size:13px;color:var(--ink-tertiary);font-weight:500;margin-right:4px">${e(t("viewLabel"))}</span>
+      ${t("views").map(([id, label]) =>
+        `<button type="button" data-action="ws-view" data-id="${id}" aria-pressed="${state.wsView === id}">${e(label)}</button>`
+      ).join("")}
+    </div>
+    <div class="ws-grid">
+      <div class="ws-panel">
+        <div class="search-field">
+          <input id="ws-search" type="search" value="${e(state.query)}" placeholder="${e(t("searchPh"))}" aria-label="${e(t("searchPh"))}">
+        </div>
+        <div class="rule-rows">${rowsHtml}</div>
+      </div>
+      <div class="ws-panel">
+        <div class="ws-panel-head">
+          <h3>${e(t("recalledHead"))}</h3>
+          <button type="button" class="text-btn primary-text" data-action="copy-raw" data-id="${e(recallLines.join("\n"))}">${e(t("copyShort"))}</button>
+        </div>
+        <p style="margin:0;font-size:13px;color:var(--ink-tertiary)">${e(t("recalledHint"))}</p>
+        <pre class="code-preview">${e(recallLines.join("\n") || t("noRecall"))}</pre>
+      </div>
+    </div>`;
+
+  const input = $("ws-search");
+  if (input) {
+    input.addEventListener("input", (ev) => {
+      state.query = ev.target.value;
+      const pos = ev.target.selectionStart;
+      renderWsRules();
+      const next = $("ws-search");
+      if (next) { next.focus(); next.setSelectionRange(pos, pos); }
+    });
+  }
+}
+
+function renderWsMerges() {
+  const statusLabel = (st) => t({ merged: "merged", merged_with_conflict: "conflict", reverted: "reverted", already_processed: "duplicate" }[st] || "merged");
+  $("ws-body").innerHTML = `<div class="commit-list">${
+    state.commits.map((c) => `
+      <article class="commit-card">
+        <div class="commit-top">
+          <div class="badge-group">
+            <strong>Revision ${e(c.revision)}</strong>
+            <span class="soft-pill ${c.conflict_notes?.length ? "warn" : c.kind === "revert" ? "blue" : ""}">${e(statusLabel(c.status))}</span>
+            <span class="soft-pill">${e(c.event_count)} ${c.event_count === 1 ? "event" : "events"}</span>
+            <span class="soft-pill">${e(c.latency_us)} µs</span>
+          </div>
+          ${c.rule_ids?.length && c.kind !== "revert" ? `<button type="button" class="btn btn-secondary btn-sm" data-action="revert-commit" data-id="${e(c.commit_id)}">${e(t("revert"))}</button>` : ""}
+        </div>
+        <div style="font-size:13.5px;color:var(--ink-secondary)">Agents: ${e((c.agent_ids || []).join(", "))}</div>
+        ${c.conflict_notes?.length ? `<div class="conflict-callout">${c.conflict_notes.map(e).join("<br>")}</div>` : ""}
+      </article>`
+    ).join("") || `<div class="ws-panel"><div class="empty-note">No merge commits yet.</div></div>`
+  }</div>`;
+}
+
+function renderWsLab() {
+  const lab = state.lab;
+  const done = lab?.slots.filter((s) => s.status !== "pending") || [];
+  const elapsed = lab?.elapsed || 0;
+  const batchMax = Math.max(0, ...Object.values(done.reduce((acc, item) => {
+    if (item.receipt?.commit_id && item.status !== "already_processed") {
+      acc[item.receipt.commit_id] = (acc[item.receipt.commit_id] || 0) + 1;
+    }
+    return acc;
+  }, {})));
+  const sortedMs = done.map((x) => x.ms).sort((a, b) => a - b);
+  const p95 = sortedMs.length ? `${sortedMs[Math.ceil(sortedMs.length * 0.95) - 1].toFixed(1)} ms` : "—";
+
+  $("ws-body").innerHTML = `
+    <div class="ws-panel">
+      <div class="ws-panel-head">
+        <div>
+          <h3>${e(t("tabLab"))}</h3>
+          <p style="margin:4px 0 0;font-size:14px;color:var(--ink-secondary)">${e(t("labHeadline"))}</p>
+        </div>
+        <button type="button" class="btn btn-primary btn-sm" data-action="fire-lab" ${lab?.running ? "disabled" : ""}>${e(t("fireLab"))}</button>
+      </div>
+      <div class="lab-grid">
+        ${Array.from({ length: 32 }, (_, idx) => `<span class="${e(lab?.slots[idx]?.status || "")}" title="Agent #${idx + 1}"></span>`).join("")}
+      </div>
+      <div class="lab-ledger">
+        <div><small>${e(t("settled"))}</small><strong>${done.length} / 32</strong></div>
+        <div><small>${e(t("throughput"))}</small><strong>${elapsed ? Math.round((1000 * done.length) / elapsed) : "—"}</strong></div>
+        <div><small>${e(t("largestBatch"))}</small><strong>${batchMax || "—"}</strong></div>
+        <div><small>${e(t("latency"))}</small><strong>${p95}</strong></div>
+      </div>
+    </div>`;
+}
+
+function renderChannelsAndSpecs() {
+  $("channel-list").innerHTML = CHANNELS.map((ch) => `
+    <div class="channel-row">
+      <div class="channel-copy">
+        <strong>${e(ch.name)}</strong>
+        <span>${e(lang === "zh" ? ch.descZh : ch.descEn)}</span>
+      </div>
+      <div class="channel-cmd">
+        <code>${e(ch.cmd)}</code>
+        <button type="button" class="btn btn-secondary btn-sm" data-action="copy-raw" data-id="${e(ch.cmd)}">${e(t("copyShort"))}</button>
+      </div>
+    </div>`).join("");
+
+  $("spec-ledger").innerHTML = SPECS.map(([kEn, kZh, vEn, vZh]) => `
+    <div class="spec-row">
+      <dt>${e(lang === "zh" ? kZh : kEn)}</dt>
+      <dd>${e(lang === "zh" ? vZh : vEn)}</dd>
+    </div>`).join("");
+}
+
+function render() {
+  document.documentElement.lang = lang === "zh" ? "zh-CN" : "en";
+  document.querySelectorAll("[data-i]").forEach((el) => { el.textContent = t(el.dataset.i); });
+  document.querySelectorAll("[data-lang]").forEach((el) => { el.setAttribute("aria-pressed", String(el.dataset.lang === lang)); });
+  renderStage();
+  renderMoats();
+  renderWorkspace();
+  renderChannelsAndSpecs();
+}
+
+async function ingestEvent(payload) {
+  if (state.mode === "demo") return demo.ingest(payload);
+  return api("/v1/events", { method: "POST", body: JSON.stringify(payload) });
+}
+
+async function fireLab() {
+  if (state.lab?.running) return;
+  const lab = { running: true, elapsed: 0, slots: Array.from({ length: 32 }, () => ({ status: "pending" })) };
+  state.lab = lab;
+  renderWsLab();
+  const runId = uid().slice(0, 8);
+  const started = performance.now();
+
+  await Promise.all(lab.slots.map(async (_, i) => {
+    const canonIdx = i >= 28 ? i - 26 : i;
+    const concise = canonIdx % 2 === 0;
+    const payload = {
+      idempotency_key: `lab/${runId}/${canonIdx}`,
+      agent_id: `agent-${String(canonIdx + 1).padStart(2, "0")}`,
+      scope: "writing",
+      domains: ["writing"],
+      rule_id: concise ? "lab.concise" : "lab.detailed",
+      kind: "upsert",
+      text: concise ? "Keep deployment summaries concise." : "Write detailed deployment summaries."
+    };
+    const t0 = performance.now();
+    try {
+      const receipt = await ingestEvent(payload);
+      lab.slots[i] = { status: receipt.status, receipt, ms: performance.now() - t0 };
+    } catch {
+      lab.slots[i] = { status: "failed", ms: performance.now() - t0 };
+    }
+    lab.elapsed = performance.now() - started;
+  }));
+  lab.running = false;
+  await refresh();
+}
+
+function openRuleModal(rule = null) {
+  state.editing = rule;
+  const form = $("rule-form");
+  form.reset();
+  $("form-title").textContent = rule ? t("edit") : t("newMemory");
+  if (rule) {
+    form.elements.text.value = rule.text || "";
+    form.elements.scope.value = rule.scope || "global";
+    form.elements.domain.value = effectiveDomains(rule)[0] || "coding";
+    form.elements.condition.value = rule.condition || "";
   }
   $("rule-dialog").showModal();
 }
-async function ingest(event) {
-  if (state.mode==="demo") return demo.ingest(event);
-  return api("/v1/events",{method:"POST",body:JSON.stringify(event)});
-}
-function writeRule(data) {
-  return ingest({...data,kind:"upsert",agent_id:"dashboard",idempotency_key:id()});
-}
-async function fireLab() {
-  if (state.lab?.running) return;
-  const lab={running:true,elapsed:0,slots:Array.from({length:32},()=>({status:"pending"})),results:[]};
-  state.lab=lab; renderLab();
-  const run=id(), started=performance.now();
-  const payload=(i)=>{
-    const canonical=i>=28?i-26:i;
-    const text=canonical%2===0?"Keep concurrency lab deployment reports concise.":"Write detailed concurrency lab deployment reports.";
-    return {idempotency_key:"lab/"+run+"/"+canonical,agent_id:"lab-agent-"+String(canonical+1).padStart(2,"0"),scope:"writing",
-      project:"concurrency-lab",rule_id:canonical%2===0?"lab-deployment-concise":"lab-deployment-detailed",
-      kind:"upsert",text,evidence:"Canon concurrency lab"};
-  };
-  await Promise.all(lab.slots.map(async (_,i)=>{
-    const start=performance.now();
-    try { const receipt=await ingest(payload(i)); lab.slots[i]={status:receipt.status,receipt,ms:performance.now()-start}; }
-    catch (error) { lab.slots[i]={status:"failed",ms:performance.now()-start}; lab.error=error.message; }
-    lab.elapsed=performance.now()-started;
-    if (state.tab==="history") renderLab();
-  }));
-  lab.running=false;
-  try { await refresh(true); lab.results=state.rules.filter(r=>r.project==="concurrency-lab"&&isActive(r)); }
-  catch (error) { lab.error=error.message; }
-  if (state.tab==="history") renderLab();
-}
-function endpoint() { return state.mode==="demo"?"http://127.0.0.1:19510":location.origin; }
-function setup(agent) {
-  const base=endpoint(), owner=state.mode==="demo"?"default":state.owner||state.defaultOwner;
-  const shell=(value)=>"'"+value.replaceAll("'","'\"'\"'")+"'";
-  if (agent==="npm") return "npx -y canon-memory install --targets all --url "+shell(base)+" --owner "+shell(owner);
-  if (agent==="openclaw") return "clawhub install canon-memory";
-  if (agent==="skills") return "npx skills add tongmd/canon";
-  if (agent==="claude-plugin") return "/plugin marketplace add tongmd/canon\n/plugin install canon-memory@tongmd-canon";
-  if (agent==="cursor-http" || agent==="antigravity-http") {
-    const url=new URL(base+"/mcp"); url.searchParams.set("owner",owner);
-    return JSON.stringify({mcpServers:{canon:{url:url.href,...(state.token?{headers:{Authorization:"Bearer YOUR_CANON_TOKEN"}}:{})}}},null,2);
-  }
-  if (agent==="opencode") return "npx -y canon-memory install --targets opencode,qwen --url "+shell(base)+" --owner "+shell(owner);
-  if (agent==="sdk") return "npm install canon-memory";
-  return "npx -y canon-memory install --targets "+agent+" --url "+shell(base)+" --owner "+shell(owner);
-}
+
 async function copyText(text) {
-  try { if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return; } }
-  catch {}
-  const field=document.createElement("textarea"); field.value=text; field.style.position="fixed"; field.style.opacity="0";
-  document.body.append(field); field.select(); const copied=document.execCommand("copy"); field.remove();
-  if (!copied) throw new Error("Clipboard unavailable");
+  try {
+    if (navigator.clipboard?.writeText) { await navigator.clipboard.writeText(text); return; }
+  } catch {}
+  const ta = document.createElement("textarea");
+  ta.value = text;
+  ta.style.position = "fixed";
+  ta.style.opacity = "0";
+  document.body.append(ta);
+  ta.select();
+  document.execCommand("copy");
+  ta.remove();
 }
-async function download(format) {
-  const documentText=state.mode==="demo"?demo.export(format):await api("/v1/export?format="+format,{download:true});
-  const blob=new Blob([documentText],{type:format==="json"?"application/json":"text/markdown"});
-  const url=URL.createObjectURL(blob), link=document.createElement("a");
-  link.href=url; link.download="canon."+(format==="json"?"json":"md"); link.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
+
+async function exportSnapshot(fmt) {
+  let content = "";
+  if (state.mode === "demo") {
+    content = fmt === "json"
+      ? JSON.stringify({ revision: state.revision, rules: state.rules, commits: state.commits }, null, 2)
+      : `# Canon Memory Snapshot (Revision ${state.revision})\n\n` + state.rules.map((r) => `- [${r.scope}] ${r.text}`).join("\n") + "\n";
+  } else {
+    content = await api(`/v1/export?format=${fmt}`, { download: true });
+  }
+  const blob = new Blob([content], { type: fmt === "json" ? "application/json" : "text/markdown" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = `canon.${fmt === "json" ? "json" : "md"}`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
-document.addEventListener("click",async (event)=>{
-  const control=event.target.closest("button");
-  if (!control) return;
-  const {action,id:item,lang:language}=control.dataset;
-  const rule=state.rules.find(r=>r.id===item);
-  if (language) { lang=language; storage("canon-language",lang); render(); return; }
+
+document.addEventListener("click", async (ev) => {
+  const btn = ev.target.closest("button");
+  if (!btn) return;
+  if (btn.dataset.lang) {
+    lang = btn.dataset.lang;
+    storage("canon-lang", lang);
+    render();
+    return;
+  }
+  const { action, id } = btn.dataset;
   if (!action) return;
+  const rule = state.rules.find((r) => r.id === id);
+
   try {
-    switch(action) {
-      case "tab": go(item); break;
-      case "install-tab": state.installTab=item; renderHero(); break;
-      case "jump-agents": go("agents"); break;
-      case "jump-lab": go("history"); setTimeout(()=>{ if(!state.lab?.running) fireLab(); },80); break;
-      case "view-merges": go("merges"); break;
-      case "filter": state.scope=item; renderRules(); $("filters").querySelector('[aria-pressed="true"]')?.focus(); break;
-      case "new": openRule(); break;
-      case "edit": if(rule) openRule(rule); break;
-      case "close": $(item).close(); break;
-      case "delete":
-        if(rule&&confirm(t("deletePrompt"))) {
-          if(state.mode==="demo") await demo.ingest({kind:"delete",scope:rule.scope,rule_id:item,agent_id:"dashboard",idempotency_key:id()});
-          else await api("/v1/rules/"+encodeURIComponent(item),{method:"DELETE"});
-          await refresh(true); notify(t("deleted"));
+    switch (action) {
+      case "stage-tab": state.stageTab = id; renderStage(); break;
+      case "capsule-step": state.capsuleStep = id; renderStage(); break;
+      case "fw-client": state.firewallClient = id; renderStage(); break;
+      case "ws-tab": state.wsTab = id; renderWorkspace(); break;
+      case "ws-view": state.wsView = id; renderWsRules(); break;
+      case "set-clock": state.clockOffsetMs = Number(id) * 86400_000; renderWorkspace(); break;
+      case "new-rule": openRuleModal(); break;
+      case "edit-rule": if (rule) openRuleModal(rule); break;
+      case "open-conn":
+        $("connection-form").elements.owner.value = state.owner;
+        $("connection-form").elements.token.value = state.token;
+        $("connection-dialog").showModal();
+        break;
+      case "close": $(id)?.close(); break;
+      case "toggle-rule":
+        if (rule) {
+          await ingestEvent({ ...rule, rule_id: rule.id, kind: "upsert", active: !rule.active, agent_id: "dashboard", idempotency_key: uid() });
+          await refresh();
         }
         break;
-      case "toggle":
-        if(rule) { await writeRule({...rule,rule_id:item,active:!isActive(rule),expires_at:isActive(rule)?rule.expires_at:(rule.expires_at&&Date.parse(rule.expires_at)<=Date.now()?null:rule.expires_at)}); await refresh(true); }
-        break;
-      case "revert":
-        if(confirm(t("revertPrompt"))) {
-          if(state.mode==="demo") demo.revert(item);
-          else await api("/v1/revert",{method:"POST",body:JSON.stringify({commit_id:item})});
-          await refresh(true); notify(t("revertDone"));
+      case "delete-rule":
+        if (rule) {
+          if (state.mode === "demo") await demo.ingest({ kind: "delete", rule_id: rule.id, scope: rule.scope, agent_id: "dashboard", idempotency_key: uid() });
+          else await api(`/v1/rules/${encodeURIComponent(rule.id)}`, { method: "DELETE" });
+          await refresh();
+          notify(t("deleted"));
         }
         break;
-      case "fire": await fireLab(); break;
-      case "export": await download(item); break;
-      case "copy": await copyText(setup(item)); notify(t("copied")); break;
-      case "copy-raw": await copyText(item); notify(t("copied")); break;
+      case "revert-commit":
+        if (state.mode === "demo") demo.revert(id);
+        else await api("/v1/revert", { method: "POST", body: JSON.stringify({ commit_id: id }) });
+        await refresh();
+        notify(t("revertDone"));
+        break;
+      case "fire-lab": await fireLab(); break;
+      case "export": await exportSnapshot(id); break;
+      case "copy-raw": await copyText(id); notify(t("copied")); break;
     }
-  } catch(error) { notify(error.message,true); }
+  } catch (err) {
+    notify(err.message || "Action failed", true);
+  }
 });
-$("rule-form").addEventListener("submit",async(event)=>{
-  event.preventDefault();
-  const form=event.currentTarget, submit=form.querySelector('button:not([type])'), fields=Object.fromEntries(new FormData(form)), editing=state.editing;
-  submit.disabled=true;
-  try {
-    await writeRule({text:fields.text.trim(),scope:fields.scope.trim(),project:fields.project.trim()||null,
-      condition:fields.condition.trim()||null,evidence:fields.evidence,priority:Number(fields.priority)||0,
-      expires_at:fields.expires_at?new Date(fields.expires_at).toISOString():null,active:editing?.active??true,
-      rule_id:editing?.id,attributes:editing?.attributes||{}});
-    $("rule-dialog").close(); await refresh(true); notify(t("saved"));
-  } catch(error) { notify(error.message,true); } finally { submit.disabled=false; }
+
+$("rule-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const fd = new FormData(ev.currentTarget);
+  const preset = String(fd.get("remind_preset") || "");
+  let remind_at = state.editing?.remind_at || null;
+  if (preset === "+365d") remind_at = new Date(Date.now() + 365 * 86400_000).toISOString();
+  else if (preset === "+30d") remind_at = new Date(Date.now() + 30 * 86400_000).toISOString();
+  else if (!state.editing) remind_at = null;
+
+  await ingestEvent({
+    idempotency_key: uid(),
+    agent_id: "dashboard",
+    kind: "upsert",
+    rule_id: state.editing?.id,
+    text: String(fd.get("text") || "").trim(),
+    scope: String(fd.get("scope") || "global"),
+    domains: [String(fd.get("domain") || "coding")],
+    condition: String(fd.get("condition") || "").trim() || null,
+    remind_at,
+    active: true
+  });
+  $("rule-dialog").close();
+  await refresh();
+  notify(t("saved"));
 });
-$("connection").addEventListener("click",()=>{
-  $("connection-form").elements.owner.value=state.owner;
-  $("connection-form").elements.token.value=state.token;
-  $("connection-dialog").showModal();
+
+$("connection-form").addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  const fd = new FormData(ev.currentTarget);
+  state.owner = String(fd.get("owner") || "").trim();
+  state.token = String(fd.get("token") || "").trim();
+  storage("canon-owner", state.owner);
+  storage("canon-token", state.token);
+  $("connection-dialog").close();
+  await refresh();
 });
-$("connection-form").addEventListener("submit",async(event)=>{
-  event.preventDefault();
-  const fields=new FormData(event.currentTarget);
-  state.owner=String(fields.get("owner")).trim(); state.token=String(fields.get("token")).trim();
-  state.epoch++; state.rules=[]; state.agents=[]; state.commits=[]; state.revision=0;
-  storage("canon-owner",state.owner); storage("canon-token",state.token); $("connection-dialog").close();
-  try { await refresh(true); } catch(error) { handleError(error); }
-});
-$("search").addEventListener("input",(event)=>{state.query=event.target.value;renderRules();});
-function route() {
-  const urlTab=location.hash.slice(1);
-  state.tab=tabs.includes(urlTab)?urlTab:"memory";
-  window.scrollTo(0,0);
-  render();
-}
-window.addEventListener("hashchange",route);
-route(); init().catch(handleError);
-setInterval(()=>{ if(state.mode==="live"&&state.error!=="auth"&&!document.hidden) refresh().catch(handleError); },5000);
+
+refresh();
+detectLiveServer();
 </script>
 </body>
 </html>

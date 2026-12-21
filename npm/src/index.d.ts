@@ -97,6 +97,8 @@ export interface IngestInput {
   text?: string;
   evidence?: string;
   condition?: string;
+  remind_at?: string;
+  remindAt?: string;
   expires_at?: string;
   expiresAt?: string;
   priority?: number;
@@ -115,6 +117,7 @@ export interface Receipt {
 
 export declare function defaultTokenFile(homeDir?: string): string;
 export declare function normalizeBaseUrl(rawUrl?: string): URL;
+export declare function parseTimeInput(raw?: string | null): string | undefined;
 export declare function deriveIdempotencyKey(params: {
   clientId?: string;
   agentId?: string;
@@ -122,6 +125,7 @@ export declare function deriveIdempotencyKey(params: {
   domains?: string[];
   text?: string;
   ruleId?: string;
+  remindAt?: string;
   deleteRule?: boolean;
 }): string;
 export declare function loadSkillMarkdown(): string;

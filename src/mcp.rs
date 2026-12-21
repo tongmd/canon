@@ -14,18 +14,19 @@ pub const PROTOCOL: &str = "2025-03-26";
 
 fn tools() -> Value {
     json!([
-        {"name":"canon_recall","description":"Recall relevant active memories aligned to the calling client, domains, scopes, and project.",
+        {"name":"canon_recall","description":"Recall relevant active memories and due time-capsule reminders aligned to the calling client, domains, scopes, and project.",
          "inputSchema":{"type":"object","properties":{
-            "client_id":{"type":"string","description":"Client identifier (e.g. ulemi, betty, rock, shui, codex, antigravity) for manifest-aligned filtering."},
+            "client_id":{"type":"string","description":"Client identifier (e.g. openclaw, ulemi, claude, codex, cursor, antigravity) for manifest-aligned filtering."},
             "domains":{"type":"array","items":{"type":"string"},"description":"Optional explicit domain filter overriding client manifest defaults."},
             "scopes":{"type":"array","items":{"type":"string"}},"project":{"type":"string"},"query":{"type":"string"},
             "since_rev":{"type":"integer","minimum":0},"max_chars":{"type":"integer","minimum":0,"default":12000}}}},
-        {"name":"canon_ingest","description":"Record a durable preference or remove a specific rule with domain alignment and stable retry semantics.",
+        {"name":"canon_ingest","description":"Record a durable preference, schedule a prospective time-capsule reminder, or remove a specific rule with domain alignment and stable retry semantics.",
          "inputSchema":{"type":"object","required":["scope","idempotency_key","agent_id"],"properties":{
             "client_id":{"type":"string"},"domains":{"type":"array","items":{"type":"string"}},
             "scope":{"type":"string"},"text":{"type":"string"},"rule_id":{"type":"string"},"project":{"type":"string"},
             "evidence":{"type":"string"},"idempotency_key":{"type":"string"},"agent_id":{"type":"string"},
-            "condition":{"type":"string"},"expires_at":{"type":"string","format":"date-time"},
+            "condition":{"type":"string"},"remind_at":{"type":"string","format":"date-time","description":"Optional ISO-8601 timestamp when a future reminder becomes due across active aligned agents."},
+            "expires_at":{"type":"string","format":"date-time"},
             "priority":{"type":"integer"},"delete":{"type":"boolean"}}}},
         {"name":"canon_align","description":"Handshake a client manifest or dry-run a candidate preference against Canon's domain taxonomy, client permissions, and existing rules.",
          "inputSchema":{"type":"object","properties":{

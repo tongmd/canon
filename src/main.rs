@@ -19,7 +19,7 @@ use std::{
 use uuid::Uuid;
 
 #[derive(Parser)]
-#[command(version, about = "Canon · Personal memory for your agents")]
+#[command(version, about = "Canon — Personal memory for your agents")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -164,7 +164,9 @@ enum Command {
         evidence: String,
         #[arg(long)]
         condition: Option<String>,
-        #[arg(long)]
+        #[arg(long, value_parser = parse_time_arg)]
+        remind_at: Option<DateTime<Utc>>,
+        #[arg(long, value_parser = parse_time_arg)]
         expires_at: Option<DateTime<Utc>>,
         #[arg(long, default_value_t = 0)]
         priority: i32,
@@ -231,6 +233,40 @@ enum ExportFormat {
     #[value(alias = "md")]
     Markdown,
     Json,
+}
+
+fn parse_time_arg(raw: &str) -> std::result::Result<DateTime<Utc>, String> {
+    let trimmed = raw.trim();
+    if let Ok(dt) = trimmed.parse::<DateTime<Utc>>() {
+        return Ok(dt);
+    }
+    if let Ok(date) = chrono::NaiveDate::parse_from_str(trimmed, "%Y-%m-%d")
+        && let Some(naive) = date.and_hms_opt(9, 0, 0)
+    {
+        return Ok(naive.and_utc());
+    }
+    if let Some(rest) = trimmed.strip_prefix('+')
+        && rest.len() >= 2
+    {
+        let (num_str, unit) = rest.split_at(rest.len() - 1);
+        if let Ok(amount) = num_str.parse::<i64>()
+            && amount > 0
+        {
+            let delta = match unit {
+                "h" | "H" => Some(chrono::Duration::hours(amount)),
+                "d" | "D" => Some(chrono::Duration::days(amount)),
+                "w" | "W" => Some(chrono::Duration::weeks(amount)),
+                "y" | "Y" => Some(chrono::Duration::days(amount * 365)),
+                _ => None,
+            };
+            if let Some(delta) = delta {
+                return Ok(Utc::now() + delta);
+            }
+        }
+    }
+    Err(format!(
+        "Invalid timestamp {trimmed:?}; use RFC3339, YYYY-MM-DD, or +365d / +24h"
+    ))
 }
 
 fn print_json(data: impl serde::Serialize) -> Result<()> {
@@ -474,6 +510,7 @@ async fn main() -> Result<()> {
             idempotency_key,
             evidence,
             condition,
+            remind_at,
             expires_at,
             priority,
             kind,
@@ -489,6 +526,7 @@ async fn main() -> Result<()> {
                 text: text.or(positional_text).unwrap_or_default(),
                 evidence,
                 condition,
+                remind_at,
                 expires_at,
                 priority,
                 client_id,

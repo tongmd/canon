@@ -734,6 +734,7 @@ async fn legacy(State(app): State<App>, Json(body): Json<Legacy>) -> Result<Json
                             "recallos".into()
                         },
                         condition,
+                        remind_at: None,
                         expires_at,
                         attributes: payload.attributes,
                         priority: exact.map_or(0, |rule| rule.priority),

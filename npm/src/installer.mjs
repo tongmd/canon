@@ -1,9 +1,12 @@
+import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { harvestLocalRules } from "./harvest.mjs";
 import { CanonClient, defaultTokenFile, loadSkillMarkdown, normalizeBaseUrl } from "./index.mjs";
+import { ensureNativeCanonBinary } from "./native.mjs";
 
 const LOGO_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -120,7 +123,73 @@ export async function installCanonIntegrations(options = {}) {
     writeAtomicWithBackup(".canon/token", `${String(options.token).trim()}\n`, 0o600);
     tokenFile = defaultTokenFile(homeDir);
   } else if (!fs.existsSync(tokenFile)) {
-    tokenFile = undefined;
+    if (options.bootstrap && (base.hostname === "127.0.0.1" || base.hostname === "localhost")) {
+      const generated = `${crypto.randomUUID().replace(/-/g, "")}${crypto.randomUUID().replace(/-/g, "")}`;
+      writeAtomicWithBackup(".canon/token", `${generated}\n`, 0o600);
+      tokenFile = defaultTokenFile(homeDir);
+    } else {
+      tokenFile = undefined;
+    }
+  }
+
+  let daemonResult = null;
+  if (options.bootstrap && (base.hostname === "127.0.0.1" || base.hostname === "localhost")) {
+    const probeClient = new CanonClient({
+      url: baseUrl,
+      owner,
+      token: options.token,
+      tokenFile,
+      homeDir,
+      timeoutMs: 1000,
+    });
+    let healthy = false;
+    try {
+      const h = await probeClient.health();
+      healthy = h?.service === "canon";
+    } catch {
+      healthy = false;
+    }
+    if (healthy) {
+      daemonResult = { status: "running", url: baseUrl };
+    } else {
+      try {
+        const bin = await ensureNativeCanonBinary();
+        const logDir = path.join(homeDir, ".canon", "logs");
+        fs.mkdirSync(logDir, { recursive: true });
+        const outFd = fs.openSync(path.join(logDir, "canon-local.log"), "a");
+        const port = base.port || "19510";
+        const serveArgs = ["serve", "--host", base.hostname, "--port", String(port)];
+        if (tokenFile) serveArgs.push("--token-file", tokenFile);
+        const child = spawn(bin, serveArgs, {
+          detached: true,
+          stdio: ["ignore", outFd, outFd],
+        });
+        child.unref();
+        fs.closeSync(outFd);
+        for (let attempt = 0; attempt < 16; attempt += 1) {
+          await new Promise((r) => setTimeout(r, 200));
+          try {
+            const h = await probeClient.health();
+            if (h?.service === "canon") {
+              healthy = true;
+              break;
+            }
+          } catch {
+            // Wait for startup.
+          }
+        }
+        daemonResult = {
+          status: healthy ? "started" : "starting",
+          url: baseUrl,
+          pid: child.pid,
+        };
+      } catch (err) {
+        daemonResult = {
+          status: "skipped",
+          warning: err instanceof Error ? err.message : String(err),
+        };
+      }
+    }
   }
 
   const stdioEntry = (clientId) => {
@@ -257,18 +326,20 @@ export async function installCanonIntegrations(options = {}) {
   }
 
   let handshakeResult = null;
+  let harvestResult = null;
+  const liveClient = new CanonClient({
+    url: baseUrl,
+    owner,
+    token: options.token,
+    tokenFile,
+    clientId: options.clientId || selected[0],
+    homeDir,
+    timeoutMs: 6000,
+  });
+
   if (options.handshake !== false) {
     try {
-      const client = new CanonClient({
-        url: baseUrl,
-        owner,
-        token: options.token,
-        tokenFile,
-        clientId: options.clientId || selected[0],
-        homeDir,
-        timeoutMs: 6000,
-      });
-      handshakeResult = await client.handshake({
+      handshakeResult = await liveClient.handshake({
         client_id: options.clientId || selected[0],
         ...(options.domains?.length ? { domains: options.domains } : {}),
         ...(options.kind ? { kind: options.kind } : {}),
@@ -280,12 +351,29 @@ export async function installCanonIntegrations(options = {}) {
     }
   }
 
+  if (options.harvest !== false && handshakeResult && !handshakeResult.warning) {
+    try {
+      harvestResult = await harvestLocalRules({
+        client: liveClient,
+        homeDir,
+        workspaceDir: options.workspaceDir,
+        dryRun: false,
+      });
+    } catch (err) {
+      harvestResult = {
+        warning: err instanceof Error ? err.message : String(err),
+      };
+    }
+  }
+
   return {
     url: baseUrl,
     owner,
     targets: selected,
     changed,
     backup: fs.existsSync(backupRoot) ? backupRoot : null,
+    ...(daemonResult ? { daemon: daemonResult } : {}),
     handshake: handshakeResult,
+    ...(harvestResult ? { harvest: harvestResult } : {}),
   };
 }

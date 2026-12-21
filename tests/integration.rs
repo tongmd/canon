@@ -806,3 +806,82 @@ async fn client_manifest_handshake_domain_isolation_and_delta_sync() {
     assert!(snapshot.clients.contains_key("betty"));
     assert!(snapshot.clients.contains_key("rock"));
 }
+
+#[tokio::test]
+async fn prospective_time_capsule_relay_and_domain_isolation() {
+    let dir = tempdir().unwrap();
+    let path = dir.path().join("canon-time-capsule.db");
+    let engine = Engine::open(&path, Default::default()).unwrap();
+    let owner = "capsule-user";
+
+    let due_date: chrono::DateTime<chrono::Utc> = "2027-12-20T09:00:00Z".parse().unwrap();
+    let before_due: chrono::DateTime<chrono::Utc> = "2027-06-01T09:00:00Z".parse().unwrap();
+    let on_due: chrono::DateTime<chrono::Utc> = "2027-12-21T10:00:00Z".parse().unwrap();
+
+    // A rarely opened travel mini-app writes a 1-year reminder and then goes dormant.
+    let mut capsule = event(
+        "trip-mini-app/passport-renewal",
+        "life",
+        "Renew passport six months before winter conference travel.",
+    );
+    capsule.agent_id = "trip-mini-app".into();
+    capsule.domains = vec!["personal-life".into()];
+    capsule.remind_at = Some(due_date);
+
+    let mut coding_pref = event(
+        "codex/cargo-test",
+        "coding",
+        "Run cargo test before pushing Rust changes.",
+    );
+    coding_pref.domains = vec!["coding".into()];
+
+    engine
+        .ingest_batch(owner, vec![capsule, coding_pref])
+        .await
+        .unwrap();
+
+    let snapshot = engine.snapshot(owner).unwrap();
+
+    // 1. Six months early: empty or daily-agenda recall in OpenClaw is NOT polluted by future reminders.
+    let openclaw_daily = Recall {
+        client_id: Some("openclaw".into()),
+        query: "today morning schedule".into(),
+        ..Default::default()
+    };
+    let early_mem = snapshot.recall_at(&openclaw_daily, before_due);
+    assert!(!early_mem.context.contains("Renew passport"));
+
+    // 2. Six months early: explicit keyword lookup DOES find the scheduled time capsule for OpenClaw,
+    //    but NEVER leaks it to Codex (coding domain).
+    let openclaw_lookup = Recall {
+        client_id: Some("openclaw".into()),
+        query: "passport".into(),
+        ..Default::default()
+    };
+    let lookup_mem = snapshot.recall_at(&openclaw_lookup, before_due);
+    assert!(lookup_mem.context.contains("[scheduled 2027-12-20, life] Renew passport"));
+
+    let ulemi_lookup = Recall {
+        client_id: Some("ulemi".into()),
+        query: "passport".into(),
+        ..Default::default()
+    };
+    assert!(!snapshot.recall_at(&ulemi_lookup, before_due).context.contains("Renew passport"));
+
+    // 3. One year later (due date reached): OpenClaw receives the due reminder at the very top
+    //    even when the user never mentions passports, while Ulemi (ui-taste/personal-apps only) stays isolated.
+    let due_mem = snapshot.recall_at(&openclaw_daily, on_due);
+    assert!(
+        due_mem
+            .context
+            .starts_with("- [due 2027-12-20, life] Renew passport"),
+        "Expected due time capsule at top of context, got: {}",
+        due_mem.context
+    );
+    let ulemi_on_due = Recall {
+        client_id: Some("ulemi".into()),
+        query: String::new(),
+        ..Default::default()
+    };
+    assert!(!snapshot.recall_at(&ulemi_on_due, on_due).context.contains("Renew passport"));
+}

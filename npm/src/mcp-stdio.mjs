@@ -4,14 +4,14 @@ export const MCP_TOOLS = [
   {
     name: "canon_recall",
     description:
-      "Recall relevant active memories aligned to the calling client, domains, scopes, and project.",
+      "Recall relevant active memories and due time-capsule reminders aligned to the calling client, domains, scopes, and project.",
     inputSchema: {
       type: "object",
       properties: {
         client_id: {
           type: "string",
           description:
-            "Client identifier (e.g. ulemi, betty, biubiu, rock, openclaw, codex, antigravity) for manifest-aligned filtering.",
+            "Client identifier (e.g. openclaw, ulemi, claude, codex, cursor, antigravity) for manifest-aligned filtering.",
         },
         domains: {
           type: "array",
@@ -29,7 +29,7 @@ export const MCP_TOOLS = [
   {
     name: "canon_ingest",
     description:
-      "Record a durable preference or remove a specific rule with domain alignment and stable retry semantics.",
+      "Record a durable preference, schedule a prospective time-capsule reminder, or remove a specific rule with domain alignment and stable retry semantics.",
     inputSchema: {
       type: "object",
       required: ["scope"],
@@ -44,6 +44,11 @@ export const MCP_TOOLS = [
         idempotency_key: { type: "string" },
         agent_id: { type: "string" },
         condition: { type: "string" },
+        remind_at: {
+          type: "string",
+          description:
+            "Optional ISO-8601 date-time, YYYY-MM-DD, or +365d/+24h offset when a future reminder becomes due across active aligned agents.",
+        },
         expires_at: { type: "string", format: "date-time" },
         priority: { type: "integer" },
         delete: { type: "boolean" },

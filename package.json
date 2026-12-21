@@ -28,6 +28,7 @@
     },
     "./mcp": "./npm/src/mcp-stdio.mjs",
     "./installer": "./npm/src/installer.mjs",
+    "./harvest": "./npm/src/harvest.mjs",
     "./skill": "./skills/canon-memory/SKILL.md"
   },
   "files": [

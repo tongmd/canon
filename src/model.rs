@@ -53,6 +53,8 @@ pub struct IngestEvent {
     pub evidence: String,
     #[serde(default)]
     pub condition: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remind_at: Option<DateTime<Utc>>,
     #[serde(default)]
     pub expires_at: Option<DateTime<Utc>>,
     #[serde(default)]
@@ -110,6 +112,13 @@ impl IngestEvent {
                 "Upserts require text and text fields must fit within 64 KiB".into(),
             ));
         }
+        if let (Some(remind), Some(expire)) = (self.remind_at, self.expires_at)
+            && expire <= remind
+        {
+            return Err(Error::Invalid(
+                "expires_at must be later than remind_at".into(),
+            ));
+        }
         Ok(())
     }
 }
@@ -131,6 +140,8 @@ pub struct Rule {
     pub text: String,
     pub evidence: String,
     pub condition: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub remind_at: Option<DateTime<Utc>>,
     pub expires_at: Option<DateTime<Utc>>,
     pub priority: i32,
     pub active: bool,
@@ -147,6 +158,14 @@ pub struct Rule {
 impl Rule {
     pub fn is_active(&self, now: DateTime<Utc>) -> bool {
         self.active && self.expires_at.is_none_or(|end| end > now)
+    }
+
+    pub fn is_due(&self, now: DateTime<Utc>) -> bool {
+        self.is_active(now) && self.remind_at.is_some_and(|due| due <= now)
+    }
+
+    pub fn is_scheduled(&self, now: DateTime<Utc>) -> bool {
+        self.is_active(now) && self.remind_at.is_some_and(|due| due > now)
     }
 
     pub fn effective_domains(&self) -> Vec<String> {

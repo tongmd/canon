@@ -217,7 +217,35 @@ export function normalizeBaseUrl(rawUrl) {
   return parsed;
 }
 
-export function deriveIdempotencyKey({ clientId, agentId, scope, domains, text, ruleId, deleteRule }) {
+export function parseTimeInput(raw) {
+  if (raw === undefined || raw === null || raw === "") return undefined;
+  const trimmed = String(raw).trim();
+  if (!trimmed) return undefined;
+  const rel = trimmed.match(/^\+(\d+)([hdwyHDWY])$/);
+  if (rel) {
+    const amount = Number(rel[1]);
+    const unit = rel[2].toLowerCase();
+    const mult =
+      unit === "h"
+        ? 3600_000
+        : unit === "d"
+          ? 86400_000
+          : unit === "w"
+            ? 7 * 86400_000
+            : 365 * 86400_000;
+    return new Date(Date.now() + amount * mult).toISOString();
+  }
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return `${trimmed}T09:00:00Z`;
+  }
+  const parsed = Date.parse(trimmed);
+  if (Number.isNaN(parsed)) {
+    throw new Error(`Invalid timestamp "${trimmed}"; use ISO-8601, YYYY-MM-DD, or +365d / +24h`);
+  }
+  return new Date(parsed).toISOString();
+}
+
+export function deriveIdempotencyKey({ clientId, agentId, scope, domains, text, ruleId, remindAt, deleteRule }) {
   const hash = crypto
     .createHash("sha256")
     .update(
@@ -227,6 +255,7 @@ export function deriveIdempotencyKey({ clientId, agentId, scope, domains, text, 
         scope || "global",
         Array.isArray(domains) ? [...domains].sort() : [],
         ruleId || "",
+        remindAt || "",
         Boolean(deleteRule),
         (text || "").trim(),
       ])
@@ -395,6 +424,8 @@ export class CanonClient {
     const agentId = event.agent_id || event.agentId || clientId || "canon-memory";
     const deleteRule = Boolean(event.delete || event.kind === "delete");
     const scope = event.scope || "global";
+    const remindAt = parseTimeInput(event.remind_at || event.remindAt);
+    const expiresAt = parseTimeInput(event.expires_at || event.expiresAt);
     const idempotencyKey =
       event.idempotency_key ||
       event.idempotencyKey ||
@@ -405,6 +436,7 @@ export class CanonClient {
         domains: event.domains,
         text: event.text,
         ruleId: event.rule_id || event.ruleId,
+        remindAt,
         deleteRule,
       });
 
@@ -420,9 +452,8 @@ export class CanonClient {
       ...(event.text !== undefined ? { text: event.text } : {}),
       evidence: event.evidence ?? "",
       ...(event.condition ? { condition: event.condition } : {}),
-      ...(event.expires_at || event.expiresAt
-        ? { expires_at: event.expires_at || event.expiresAt }
-        : {}),
+      ...(remindAt ? { remind_at: remindAt } : {}),
+      ...(expiresAt ? { expires_at: expiresAt } : {}),
       ...(event.priority !== undefined ? { priority: event.priority } : {}),
     };
     return this.request("POST", "/v1/events", { body: payload });

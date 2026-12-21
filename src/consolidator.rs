@@ -259,6 +259,7 @@ pub fn consolidate(
             text: event.text.trim().into(),
             evidence: event.evidence.clone(),
             condition: event.condition.clone(),
+            remind_at: event.remind_at,
             expires_at: event.expires_at,
             priority: event.priority,
             active: event.active.unwrap_or(true),
