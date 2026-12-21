@@ -859,14 +859,23 @@ async fn prospective_time_capsule_relay_and_domain_isolation() {
         ..Default::default()
     };
     let lookup_mem = snapshot.recall_at(&openclaw_lookup, before_due);
-    assert!(lookup_mem.context.contains("[scheduled 2027-12-20, life] Renew passport"));
+    assert!(
+        lookup_mem
+            .context
+            .contains("[scheduled 2027-12-20, life] Renew passport")
+    );
 
     let ulemi_lookup = Recall {
         client_id: Some("ulemi".into()),
         query: "passport".into(),
         ..Default::default()
     };
-    assert!(!snapshot.recall_at(&ulemi_lookup, before_due).context.contains("Renew passport"));
+    assert!(
+        !snapshot
+            .recall_at(&ulemi_lookup, before_due)
+            .context
+            .contains("Renew passport")
+    );
 
     // 3. One year later (due date reached): OpenClaw receives the due reminder at the very top
     //    even when the user never mentions passports, while Ulemi (ui-taste/personal-apps only) stays isolated.
@@ -883,5 +892,10 @@ async fn prospective_time_capsule_relay_and_domain_isolation() {
         query: String::new(),
         ..Default::default()
     };
-    assert!(!snapshot.recall_at(&ulemi_on_due, on_due).context.contains("Renew passport"));
+    assert!(
+        !snapshot
+            .recall_at(&ulemi_on_due, on_due)
+            .context
+            .contains("Renew passport")
+    );
 }

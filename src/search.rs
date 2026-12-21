@@ -395,9 +395,7 @@ impl CompiledSnapshot {
                     .iter()
                     .copied()
                     .filter(|&i| {
-                        !self.rules[i].is_scheduled(now)
-                            && !due_indices.contains(&i)
-                            && eligible(i)
+                        !self.rules[i].is_scheduled(now) && !due_indices.contains(&i) && eligible(i)
                     })
                     .map(|i| (i, 0.0)),
             );
@@ -457,7 +455,10 @@ impl CompiledSnapshot {
                 .filter(|condition| !condition.is_empty())
             {
                 Some(condition) => {
-                    format!("- [{prefix} {date}, {}] {} ({condition})\n", rule.scope, rule.text)
+                    format!(
+                        "- [{prefix} {date}, {}] {} ({condition})\n",
+                        rule.scope, rule.text
+                    )
                 }
                 None => format!("- [{prefix} {date}, {}] {}\n", rule.scope, rule.text),
             }
@@ -470,16 +471,9 @@ impl CompiledSnapshot {
         let ordered = due_indices
             .iter()
             .copied()
-            .chain(
-                self.globals
-                    .iter()
-                    .copied()
-                    .filter(|&i| {
-                        !self.rules[i].is_scheduled(now)
-                            && !due_indices.contains(&i)
-                            && eligible(i)
-                    }),
-            )
+            .chain(self.globals.iter().copied().filter(|&i| {
+                !self.rules[i].is_scheduled(now) && !due_indices.contains(&i) && eligible(i)
+            }))
             .chain(ranking.into_iter().map(|(i, _)| i));
 
         for i in ordered {
