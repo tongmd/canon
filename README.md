@@ -1,20 +1,25 @@
 <p align="center">
-  <img src="assets/canon-banner.png" alt="Canon — Memory That Outlives Every App and Agent" width="100%" />
+  <a href="https://canon.stonezhang.com/">
+    <img src="assets/canon-logo.svg" alt="Canon" width="84" height="84" />
+  </a>
 </p>
 
-<h1 align="center">Canon</h1>
+<h1 align="center"><a href="https://canon.stonezhang.com/">Canon</a></h1>
 
 <p align="center">
-  <strong>Apps hibernate. Agents multiply. Your memory outlives them.</strong><br/>
-  10-Second Local Rule Harvest | Manifest Domain Firewall | Prospective Time Capsules | Single-Writer Rust WAL Ledger
+  Apps hibernate. Agents multiply. Your memory outlives them.
 </p>
 
 <p align="center">
-  <a href="https://canon.stonezhang.com"><img src="https://img.shields.io/badge/Homepage_%26_Interactive_Sandbox-canon.stonezhang.com-0066CC?style=flat-square" alt="Product Homepage and Live Sandbox" /></a>
-  <a href="https://www.npmjs.com/package/canon-memory"><img src="https://img.shields.io/npm/v/canon-memory?style=flat-square&amp;color=CB3837&amp;logo=npm" alt="npm canon-memory" /></a>
-  <a href="https://clawhub.ai/skills/canon-memory"><img src="https://img.shields.io/badge/ClawHub-canon--memory-1D1D1F?style=flat-square" alt="ClawHub canon-memory" /></a>
-  <a href="https://github.com/tongmd/canon/releases/latest"><img src="https://img.shields.io/badge/Releases-Prebuilt_Binaries-1D7D46?style=flat-square" alt="Prebuilt Binaries" /></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/License-MIT-515154?style=flat-square" alt="MIT License" /></a>
+  <a href="https://canon.stonezhang.com/">Website &amp; Sandbox</a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="https://www.npmjs.com/package/canon-memory">npm</a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="https://clawhub.ai/skills/canon-memory">ClawHub</a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="https://github.com/tongmd/canon/releases/latest">Releases</a>
+  &nbsp;&nbsp;&nbsp;
+  <a href="LICENSE">MIT License</a>
 </p>
 
 ---
