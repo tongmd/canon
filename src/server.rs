@@ -101,6 +101,42 @@ pub fn router(engine: Engine, default_owner: String, token: Option<String>) -> R
             }),
         )
         .route(
+            "/favicon.svg",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "image/svg+xml")],
+                    include_str!("../assets/canon-logo.svg"),
+                )
+            }),
+        )
+        .route(
+            "/favicon-96x96.png",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "image/png")],
+                    include_bytes!("../assets/favicon-96x96.png").as_slice(),
+                )
+            }),
+        )
+        .route(
+            "/apple-touch-icon.png",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "image/png")],
+                    include_bytes!("../assets/canon-icon-192.png").as_slice(),
+                )
+            }),
+        )
+        .route(
+            "/canon-banner.png",
+            get(|| async {
+                (
+                    [(header::CONTENT_TYPE, "image/png")],
+                    include_bytes!("../assets/canon-banner.png").as_slice(),
+                )
+            }),
+        )
+        .route(
             "/favicon.ico",
             get(|| async {
                 (
