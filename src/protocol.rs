@@ -778,6 +778,7 @@ pub fn infer_domains(
         "ulemi.stonezhang.com",
         "app.ulemi.stonezhang.com",
         "shui.stonezhang.com",
+        "ulemii.com",
     ]) {
         out.insert("ops".into());
     }

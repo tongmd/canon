@@ -7,7 +7,7 @@ import path from "node:path";
 import tls from "node:tls";
 import { fileURLToPath } from "node:url";
 
-export const PACKAGE_VERSION = "0.2.0";
+export const PACKAGE_VERSION = "0.2.1";
 export const MCP_PROTOCOL_VERSION = "2025-03-26";
 export const SKILL_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

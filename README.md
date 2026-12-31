@@ -1,17 +1,17 @@
 <p align="center">
-  <a href="https://canon.stonezhang.com/">
+  <a href="https://canon.ulemii.com/">
     <img src="assets/canon-logo.svg" alt="Canon" width="84" height="84" />
   </a>
 </p>
 
-<h1 align="center"><a href="https://canon.stonezhang.com/">Canon</a></h1>
+<h1 align="center"><a href="https://canon.ulemii.com/">Canon</a></h1>
 
 <p align="center">
   Apps hibernate. Agents multiply. Your memory outlives them.
 </p>
 
 <p align="center">
-  <a href="https://canon.stonezhang.com/">Website &amp; Sandbox</a>
+  <a href="https://canon.ulemii.com/">Website &amp; Sandbox</a>
   &nbsp;&nbsp;&nbsp;
   <a href="https://www.npmjs.com/package/canon-memory">npm</a>
   &nbsp;&nbsp;&nbsp;
@@ -19,7 +19,7 @@
   &nbsp;&nbsp;&nbsp;
   <a href="https://github.com/tongmd/canon/releases/latest">Releases</a>
   &nbsp;&nbsp;&nbsp;
-  <a href="LICENSE">MIT License</a>
+  <a href="LICENSE">MIT + NO CLAUDE</a>
 </p>
 
 ---
@@ -148,4 +148,4 @@ Measured with `cargo run --release -- bench` (64 concurrent writers x 100 events
 
 ## License
 
-[MIT](LICENSE)
+[MIT + NO CLAUDE](LICENSE)

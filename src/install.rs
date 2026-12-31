@@ -252,7 +252,7 @@ impl Installer<'_> {
             &json!({
                 "name":"canon","displayName":"Canon","version":env!("CARGO_PKG_VERSION"),
                 "description":"Recall personal preferences and keep Canon in sync across agents.",
-                "author":"Tong Zhang","homepage":"https://canon.stonezhang.com",
+                "author":"Tong Zhang","homepage":"https://canon.ulemii.com",
                 "repository":"https://github.com/tongmd/canon","license":"MIT","logo":"assets/logo.svg"
             }),
         )?;

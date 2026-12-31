@@ -268,7 +268,7 @@ export async function installCanonIntegrations(options = {}) {
           `${JSON.stringify(
             {
               name: "canon",
-              version: "0.2.0",
+              version: "0.2.1",
               description: "Canon high-concurrency personal memory hub",
               mcpConfig: "mcp_config.json",
             },

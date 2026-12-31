@@ -1,7 +1,7 @@
 ---
 name: canon-memory
 description: Connect any AI agent or personal assistant to Canon's personal memory hub with client manifest handshake, domain-aligned recall, prospective time-capsule reminders (remind_at), local rule harvesting, conflict dry-runs, and idempotent durable updates. Use when recalling user preferences or due reminders, handshaking an app or agent manifest (such as openclaw, codex, claude, cursor, antigravity, or custom apps), scheduling long-horizon reminders across dormant apps, recording user-authorized durable rules, or installing Canon MCP and skills on a machine.
-homepage: https://canon.stonezhang.com
+homepage: https://canon.ulemii.com
 metadata:
   author: tongmd
 ---
@@ -10,7 +10,7 @@ metadata:
 
 Canon is a single-writer, lock-free personal memory hub shared across your coding agents, personal assistants, and applications. Every client handshakes a **Client Manifest** declaring which memory domains it reads and writes, recalls domain-filtered snapshots and matured time-capsule reminders in microseconds, and submits idempotent events.
 
-- **Product Homepage & Interactive Sandbox**: <https://canon.stonezhang.com>
+- **Product Homepage & Interactive Sandbox**: <https://canon.ulemii.com>
 - **GitHub Repository & Releases**: <https://github.com/tongmd/canon>
 - **npm Package (`canon-memory`)**: <https://www.npmjs.com/package/canon-memory>
 - **ClawHub Skill (`canon-memory`)**: <https://clawhub.ai/skills/canon-memory>
