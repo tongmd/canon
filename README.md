@@ -153,3 +153,7 @@ Measured with `cargo run --release -- bench` (64 concurrent writers x 100 events
 ## License
 
 [MIT + NO CLAUDE](LICENSE)
+
+## npm releases
+
+For a significant update, raise the stable version in `package.json` on `main`. GitHub Actions tests the package before publishing through npm trusted publishing. Ordinary commits keep the existing version. To retry, run `npm-publish.yml` from `main` with **publish** checked. An existing npm version is never overwritten.
