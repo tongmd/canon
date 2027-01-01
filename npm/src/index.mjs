@@ -7,7 +7,7 @@ import path from "node:path";
 import tls from "node:tls";
 import { fileURLToPath } from "node:url";
 
-export const PACKAGE_VERSION = "0.2.1";
+export const PACKAGE_VERSION = JSON.parse(fs.readFileSync(new URL("../../package.json", import.meta.url), "utf8")).version;
 export const MCP_PROTOCOL_VERSION = "2025-03-26";
 export const SKILL_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),

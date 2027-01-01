@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { harvestLocalRules } from "./harvest.mjs";
-import { CanonClient, defaultTokenFile, loadSkillMarkdown, normalizeBaseUrl } from "./index.mjs";
+import { CanonClient, PACKAGE_VERSION, defaultTokenFile, loadSkillMarkdown, normalizeBaseUrl } from "./index.mjs";
 import { ensureNativeCanonBinary } from "./native.mjs";
 
 const LOGO_PATH = path.resolve(
@@ -268,7 +268,7 @@ export async function installCanonIntegrations(options = {}) {
           `${JSON.stringify(
             {
               name: "canon",
-              version: "0.2.1",
+              version: PACKAGE_VERSION,
               description: "Canon high-concurrency personal memory hub",
               mcpConfig: "mcp_config.json",
             },

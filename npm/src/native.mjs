@@ -69,7 +69,10 @@ function downloadBuffer(url, redirectsLeft = 5) {
   });
 }
 
-export async function ensureNativeCanonBinary({ version = PACKAGE_VERSION } = {}) {
+// SDK-only releases reuse the last checksummed Rust release.
+const NATIVE_RELEASE = "0.2.1";
+
+export async function ensureNativeCanonBinary({ version = NATIVE_RELEASE } = {}) {
   const local = findLocalCanonBinary();
   if (local) return local;
 

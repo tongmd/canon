@@ -1,6 +1,6 @@
 {
   "name": "canon-memory",
-  "version": "0.2.1",
+  "version": "0.2.2",
   "description": "High-concurrency personal memory hub client, domain-alignment SDK, Stdio MCP server, and universal AI agent skill installer for Canon.",
   "license": "SEE LICENSE IN LICENSE",
   "author": "Tong Zhang <https://stonezhang.com>",
