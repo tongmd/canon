@@ -107,6 +107,10 @@ await canon.ingest({
 });
 ```
 
+### Sign in with GitHub as a Fairhand contributor
+
+Once a project owner approves your membership, run `npx fairhand@latest login` and then `npx fairhand@latest canon`. Use the printed `CANON_URL`, `CANON_OWNER` and `CANON_TOKEN_FILE` settings for this client only. For remote MCP, use the printed MCP endpoint with the file contents as a bearer token. Keep that token private. The workspace belongs to your GitHub numeric ID across all joined projects. Signing out of Fairhand revokes that session's Canon access.
+
 ## Run or Build the Native Rust Server
 
 ```sh

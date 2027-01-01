@@ -123,7 +123,6 @@ async function rawHttpRequest(urlObj, { method, headers, body, timeoutMs }) {
     });
   }
 
-  let createConnection;
   let agent = urlObj.protocol === "https:" ? HTTPS_AGENT : HTTP_AGENT;
   if (proxyUrl && urlObj.protocol === "https:") {
     const tlsSocket = await openProxyTunnel(
@@ -132,8 +131,9 @@ async function rawHttpRequest(urlObj, { method, headers, body, timeoutMs }) {
       Number(urlObj.port || 443),
       timeoutMs
     );
-    agent = false;
-    createConnection = () => tlsSocket;
+    // agent:false creates a default one-shot agent which ignores the CONNECT socket.
+    agent = new https.Agent({ keepAlive: false });
+    agent.createConnection = () => tlsSocket;
   }
 
   return new Promise((resolve, reject) => {
@@ -147,7 +147,6 @@ async function rawHttpRequest(urlObj, { method, headers, body, timeoutMs }) {
         path: `${urlObj.pathname}${urlObj.search}`,
         headers: reqHeaders,
         agent,
-        createConnection,
         timeout: timeoutMs,
       },
       collectResponse(resolve, reject)
@@ -180,6 +179,13 @@ export function defaultTokenFile(homeDir = os.homedir()) {
 
 export function readTokenFromEnvOrDisk({ token, tokenFile, baseUrl, homeDir = os.homedir() } = {}) {
   if (token && String(token).trim()) return String(token).trim();
+  // Never fall back to personal Canon credentials for Fairhand workspaces.
+  if (baseUrl && new URL(baseUrl).origin === "https://fairhand.ulemii.com") {
+    const file = tokenFile || process.env.CANON_TOKEN_FILE;
+    const scoped = file ? fs.readFileSync(file, "utf8").trim() : process.env.CANON_TOKEN?.trim();
+    if (!scoped?.startsWith("fhc_")) throw Error("Run fairhand canon and set CANON_TOKEN_FILE");
+    return scoped;
+  }
   if (process.env.CANON_TOKEN && process.env.CANON_TOKEN.trim()) {
     return process.env.CANON_TOKEN.trim();
   }

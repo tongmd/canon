@@ -426,3 +426,8 @@ test("Universal installer configures all targets non-destructively with backups"
     await mock.close();
   }
 });
+
+test("Fairhand GitHub accounts never inherit personal Canon credentials", () => {
+  const options = { url: "https://fairhand.ulemii.com/api/github/suite/canon", tokenFile: process.platform === "win32" ? "NUL" : "/dev/null" };
+  assert.throws(() => new CanonClient(options), /fairhand canon/);
+});
