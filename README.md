@@ -19,7 +19,7 @@
   &nbsp;&nbsp;&nbsp;
   <a href="https://github.com/tongmd/seedmem/releases/latest">Releases</a>
   &nbsp;&nbsp;&nbsp;
-  <a href="LICENSE">MIT + NO CLAUDE</a>
+  <a href="LICENSE">Apache License 2.0</a>
 </p>
 
 ---
@@ -141,7 +141,7 @@ The REST API supports client registration, recall, batch writes, delta sync, his
 
 ## License
 
-[MIT + NO CLAUDE](LICENSE)
+[Apache License 2.0](LICENSE)
 
 ## npm releases
 

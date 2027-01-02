@@ -253,7 +253,7 @@ impl Installer<'_> {
                 "name":"seedmem","displayName":"Seedmem","version":env!("CARGO_PKG_VERSION"),
                 "description":"Recall personal preferences and keep Seedmem in sync across agents.",
                 "author":"Tong Zhang","homepage":"https://seedmem.com",
-                "repository":"https://github.com/tongmd/seedmem","license":"LicenseRef-MITNC-1.0","logo":"assets/logo.svg"
+                "repository":"https://github.com/tongmd/seedmem","license":env!("CARGO_PKG_LICENSE"),"logo":"assets/logo.svg"
             }),
         )?;
         let mcp = if self.options.remote_mcp {

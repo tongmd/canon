@@ -2,7 +2,7 @@
   "name": "seedmem",
   "version": "0.1.0",
   "description": "High-concurrency personal memory hub client, domain-alignment SDK, Stdio MCP server, and universal AI agent skill installer for Seedmem.",
-  "license": "SEE LICENSE IN LICENSE",
+  "license": "Apache-2.0",
   "author": "Tong Zhang",
   "homepage": "https://seedmem.com",
   "repository": {
