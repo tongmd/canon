@@ -6,6 +6,7 @@ pub mod hook;
 pub mod install;
 pub mod mcp;
 pub mod model;
+pub mod ontology;
 pub mod password;
 pub mod protocol;
 pub mod search;

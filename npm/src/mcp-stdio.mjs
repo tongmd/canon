@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { SeedmemClient, MCP_PROTOCOL_VERSION, PACKAGE_VERSION } from "./index.mjs";
 
 import { execFile } from "node:child_process";
@@ -21,6 +22,7 @@ async function savePassword(service, account) {
 }
 
 export const MCP_TOOLS = [
+  ...JSON.parse(readFileSync(new URL("./ontology-tools.json", import.meta.url), "utf8")),
   {
     name: "seedmem_recall",
     description:
@@ -138,6 +140,22 @@ export async function callMcpTool(client, toolName, rawArgs = {}, defaults = {})
   }
 
   switch (toolName) {
+    case "seedmem_ontology_upsert":
+      return JSON.stringify(await client.upsertEntity(rawArgs));
+    case "seedmem_ontology_get":
+      return JSON.stringify(args.id === undefined ? await client.listEntities() : await client.getEntity(args.id));
+    case "seedmem_ontology_bind":
+      return JSON.stringify(await client.upsertBinding(rawArgs));
+    case "seedmem_ontology_triggers": {
+      if (args.entity_id !== undefined && typeof args.entity_id !== "string") throw new Error("Invalid entity_id");
+      switch (args.action ?? "runs") {
+        case "runs": return JSON.stringify(await client.listTriggerRuns(args.entity_id));
+        case "bindings": return JSON.stringify(await client.listBindings(args.entity_id));
+        case "verify": return JSON.stringify(await client.verifyOntology(args.entity_id));
+        case "sync": return JSON.stringify(await client.syncOntology(args.entity_id));
+        default: throw new Error("Unknown trigger action");
+      }
+    }
     case "seedmem_recall": {
       const memory = await client.recall(args);
       return memory.context ?? "";

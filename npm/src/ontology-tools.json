@@ -1,0 +1,42 @@
+[
+  {
+    "name": "seedmem_ontology_upsert",
+    "description": "Replace a canonical entity. Enabled automatic bindings may write files or execute workflows. Require explicit authorization.",
+    "inputSchema": {
+      "type": "object", "required": ["id", "kind", "title"],
+      "properties": {
+        "id": {"type":"string"}, "kind": {"type":"string"}, "title": {"type":"string"},
+        "aliases": {"type":"array","items":{"type":"string"}}, "fields": {"type":"object"},
+        "relations": {"type":"array","items":{"type":"object","required":["predicate","target_id"],"properties":{
+          "predicate":{"type":"string"}, "target_id":{"type":"string"}, "metadata":{"type":"object"}
+        }}}
+      }
+    }
+  },
+  {
+    "name": "seedmem_ontology_get",
+    "description": "Get a canonical entity by ID, or list active entities when omitted.",
+    "inputSchema": {"type":"object","properties":{"id":{"type":"string"}}}
+  },
+  {
+    "name": "seedmem_ontology_bind",
+    "description": "Add or replace an authorized pointer. Confirm the target and exact command with the user first.",
+    "inputSchema": {
+      "type":"object", "required":["id","entity_id","driver","config"],
+      "properties": {
+        "id":{"type":"string"}, "entity_id":{"type":"string"}, "name":{"type":"string"},
+        "driver":{"type":"string","enum":["file_block","json_patch","github_repo","webhook","command"]},
+        "config":{"type":"object"}, "watch_fields":{"type":"array","items":{"type":"string"}},
+        "mode":{"type":"string","enum":["auto","dry_run","manual"]}, "enabled":{"type":"boolean"}
+      }
+    }
+  },
+  {
+    "name":"seedmem_ontology_triggers",
+    "description":"List runs or bindings, verify drift, or explicitly sync enabled bindings including manual workflows.",
+    "inputSchema":{"type":"object","properties":{
+      "action":{"type":"string","enum":["runs","bindings","verify","sync"],"default":"runs"},
+      "entity_id":{"type":"string"}
+    }}
+  }
+]

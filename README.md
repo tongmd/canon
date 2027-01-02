@@ -69,6 +69,44 @@ SEEDMEM_TOKEN="<token>" npx -y seedmem install \
   --targets openclaw,claude,codex,antigravity,cursor
 ```
 
+### Ontology & Pointer Triggers (Update Once, Propagate Everywhere)
+
+Seedmem includes a generic, user-agnostic **Ontology & Pointer Trigger** engine. Define canonical entities (`project`, `paper`, `package`, `organization`, `service`, etc.) and attach pointer bindings to any external surface. When an entity changes, Seedmem writes the mutation and idempotent trigger runs in one atomic SQLite WAL transaction, then executes bound drivers with per-binding serialization:
+
+| Driver | Purpose |
+| --- | --- |
+| `file_block` | Atomically renders `{{entity.*}}` templates inside marker blocks in Markdown, HTML, TOML, or YAML files |
+| `json_patch` | Atomically updates dotted JSON paths or matched objects inside JSON arrays (e.g., website catalogs) |
+| `github_repo` | Syncs GitHub repository `description`, `homepage`, and `topics` through the GitHub REST API |
+| `webhook` | Sends signed HTTP POST events (`Idempotency-Key`, `X-Seedmem-Event`, optional HMAC-SHA256) to CI or automation endpoints |
+| `command` | Runs any local workflow script/command with the structured change payload on `SEEDMEM_EVENT_JSON` and `stdin` |
+
+```sh
+# 1. Create a canonical entity
+seedmem ontology entity upsert \
+  --id project/acme-cli --kind project --title "Acme CLI" \
+  --field repo=acme/cli --field homepage=https://acme.dev
+
+# 2. Bind multiple surfaces as pointers to that entity
+seedmem ontology bind add \
+  --id readme-meta --entity project/acme-cli --driver file_block \
+  --watch repo,homepage \
+  --config-json '{"path":"README.md","template":"[Website]({{entity.fields.homepage}}) | [Repo](https://github.com/{{entity.fields.repo}})"}'
+
+seedmem ontology bind add \
+  --id site-catalog --entity project/acme-cli --driver json_patch \
+  --watch repo,homepage \
+  --config-json '{"path":"site/projects.json","operations":[{"array_path":"projects","match_key":"id","match_value":"{{entity.id}}","set":{"homepage":"{{entity.fields.homepage}}","repo":"{{entity.fields.repo}}"}}]}'
+
+# 3. Update the entity once — every bound surface updates automatically
+seedmem ontology entity set project/acme-cli \
+  repo=acme/orbit-cli homepage=https://orbit.acme.dev
+
+# 4. Detect external drift and reconcile all pointers on demand
+seedmem ontology verify --entity project/acme-cli
+seedmem ontology sync --entity project/acme-cli
+```
+
 ### Local passwords on macOS
 
 ```sh
@@ -137,7 +175,9 @@ The REST API supports client registration, recall, batch writes, delta sync, his
 | Route | Purpose |
 | --- | --- |
 | `GET /`, `GET /health` | Embedded Workspace UI and live health metrics |
-| `POST /mcp` | Stateless Streamable HTTP MCP (`seedmem_recall`, `seedmem_ingest`, `seedmem_align`, `seedmem_revert`, `seedmem_status`) |
+| `POST /v1/ontology/entities`, `PATCH /v1/ontology/entities/{id}` | Canonical ontology entities with automatic transactional trigger dispatch |
+| `POST /v1/ontology/bindings`, `GET /v1/ontology/verify`, `POST /v1/ontology/sync` | Pointer bindings, drift detection, and one-shot reconciliation |
+| `POST /mcp` | Stateless Streamable HTTP MCP (`seedmem_recall`, `seedmem_ingest`, `seedmem_align`, `seedmem_revert`, `seedmem_status`, `seedmem_ontology_upsert`, `seedmem_ontology_get`, `seedmem_ontology_bind`, `seedmem_ontology_triggers`) |
 
 ## License
 

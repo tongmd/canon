@@ -1,6 +1,6 @@
 {
   "name": "seedmem",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "High-concurrency personal memory hub with client manifest handshake and domain alignment",
   "author": { "name": "Tong Zhang" },
   "homepage": "https://seedmem.com",

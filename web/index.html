@@ -60,6 +60,7 @@ body {
   font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.65;
+  overflow-x: clip;
   -webkit-font-smoothing: antialiased;
 }
 
@@ -435,6 +436,7 @@ a:hover { text-decoration: underline; text-underline-offset: 3px; }
   font-weight: 600;
   color: var(--ink);
   line-height: 1.4;
+  overflow-wrap: anywhere;
 }
 
 .code-preview {
@@ -903,6 +905,7 @@ dialog::backdrop {
   .install-hero, .stage-shell, .workspace-shell { padding: 18px; min-width: 0; }
   .stage-card, .tile, .ws-panel { padding: 18px; min-width: 0; }
   .stage-grid, .tile-grid, .ws-grid, .section-split { grid-template-columns: minmax(0, 1fr); }
+  .pill-tabs button, .sub-pills button { white-space: normal; text-align: left; }
   .spec-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
   .lab-ledger { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .lab-grid { grid-template-columns: repeat(8, minmax(0, 1fr)); }
@@ -1130,17 +1133,18 @@ const I18N = {
     copyInstall: "Copy Command", trySandbox: "Try Browser Sandbox",
     installSub: "Run seedmem install to start the local hub and connect your agents.",
     stageTabs: [
-      ["capsule", "1. One-Year Time Capsule"],
-      ["firewall", "2. Domain Manifest Firewall"],
-      ["setup", "3. Local setup"]
+      ["ontology", "1. Ontology Pointers"],
+      ["capsule", "2. One-Year Time Capsule"],
+      ["firewall", "3. Domain Manifest Firewall"],
+      ["setup", "4. Local setup"]
     ],
-    moatTitle: "Built for fifty ephemeral apps and three-year horizons.",
-    moatLead: "Flat vector memories rot as preferences change and leak noise across tools. Seedmem treats personal memory as a permissioned, auditable state ledger.",
+    moatTitle: "Built for fifty ephemeral apps, shared entities, and three-year horizons.",
+    moatLead: "Flat vector memories rot as preferences change and leave stale names scattered across repos and sites. Seedmem treats personal memory as a permissioned state ledger with live entity pointers.",
     moats: [
-      ["Local setup", "One hub for your agents", "Seedmem starts a local server, backs up the configuration files it changes, and connects your selected agents through MCP."],
+      ["Update Once, Sync Everywhere", "Ontology Pointers & Workflows", "Model projects, packages, papers, or services as canonical entities and bind README blocks, JSON catalogs, GitHub repo metadata, webhooks, or custom scripts to them. Mutate the entity once and Seedmem propagates every pointer atomically."],
       ["Cross-App Relay", "Prospective Time Capsules", "Save a future reminder inside a throwaway travel or health mini-app and close it for eleven months. When the window matures, Seedmem surfaces it at the top of whichever aligned assistant you actively use that day."],
       ["Zero Context Pollution", "Manifest Domain Firewall", "Every client handshakes read and write boundaries across 10 standard domains. Coding agents receive architecture and UI rules; personal assistants receive errands; benchmark fixtures never leak anywhere."],
-      ["Durable Truth", "Single-Writer Ledger & Revert", "Vector RAG serves last year's outdated preference alongside yesterday's correction. Seedmem merges duplicates in atomic SQLite WAL batches, flags contradictions explicitly, and reverts any commit like Git."]
+      ["Durable Truth", "Single-Writer Ledger & Revert", "Vector RAG serves last year's outdated preference alongside yesterday's correction. Seedmem merges duplicates in atomic SQLite WAL batches, tracks transactional trigger runs, and reverts any commit like Git."]
     ],
     sandboxTitle: "Interactive Sandbox & Workspace",
     sandboxLead: "Create preferences or +1 year time capsules locally in your browser, preview what each agent recalls, revert conflicting merges, or connect a running local Seedmem server.",
@@ -1180,17 +1184,18 @@ const I18N = {
     copyInstall: "复制安装命令", trySandbox: "体验浏览器沙盒",
     installSub: "运行 seedmem install 启动本地服务并连接智能体。",
     stageTabs: [
-      ["capsule", "1. 一年后跨端接力唤醒"],
-      ["firewall", "2. 客户端分域防火墙"],
-      ["setup", "3. 本地安装"]
+      ["ontology", "1. 本体指针与自动触发"],
+      ["capsule", "2. 一年后跨端接力唤醒"],
+      ["firewall", "3. 客户端分域防火墙"],
+      ["setup", "4. 本地安装"]
     ],
-    moatTitle: "为五十个随用随弃的小应用与跨年周期而建。",
-    moatLead: "扁平向量记忆库用久了必然串味腐烂。Seedmem 把个人记忆做成带权限契约、可审计、可像 Git 一样回滚的唯一状态正本。",
+    moatTitle: "为五十个随用随弃的小应用、跨表面实体与跨年周期而建。",
+    moatLead: "扁平向量记忆库用久了必然串味腐烂，改名换链接还得四处手改。Seedmem 把个人记忆做成带权限契约、带指针触发器的唯一状态正本。",
     moats: [
-      ["本地安装", "多个智能体共用一个记忆库", "Seedmem 启动本地服务，备份需要修改的配置文件，并通过 MCP 接入所选智能体。"],
+      ["一处修改，全端联动", "Ontology 本体指针与工作流触发", "把项目、论文、包或服务建为唯一规范实体，将 README 区块、站点 JSON、GitHub 仓库元数据、Webhook 与本地代码脚本绑定为指针。实体字段一变，Seedmem 通过事务 Outbox 自动触发全部工作流并支持漂移校验。"],
       ["跨生命周期接力", "前瞻时间胶囊（Time Capsule）", "在低频出行或体检小工具里留下一句一年后的提醒，随后小工具即可休眠。到期当天，Seedmem 自动通过你当下真正活跃的个人助手置顶唤醒该约定。"],
       ["拒绝上下文串味", "客户端清单分域防火墙", "每个客户端握手声明读写边界（10 大标准域）。写代码的 Agent 只拿架构与 UI 规范，生活助手只接日常托付，跑评测的合成数据永远漏不进真实工作区。"],
-      ["跨年不腐烂", "单写者正本账本与一键回滚", "向量检索会把去年的旧习惯和昨天的纠正同时塞给模型。Seedmem 通过 Rust SQLite WAL 批量组提交去重合并、显式标出前后矛盾，任何提交均可一键 Revert。"]
+      ["跨年不腐烂", "单写者正本账本与一键回滚", "向量检索会把去年的旧习惯和昨天的纠正同时塞给模型。Seedmem 通过 Rust SQLite WAL 批量组提交去重合并、记录幂等触发审计，任何提交均可一键 Revert。"]
     ],
     sandboxTitle: "互动沙盒与实时工作台",
     sandboxLead: "无需账号即可在浏览器内新建偏好或 +1 年时间胶囊，切换不同智能体视角实时预览召回结果、回滚冲突提交，也可直连本地 Seedmem 引擎。",
@@ -1268,6 +1273,7 @@ const SPECS = [
   ["Read Throughput", "无锁读取吞吐", "405,547 recalls/sec (6 µs median, 34 µs p99)", "405,547 次召回/秒（中位延迟 6 µs，p99 延迟 34 µs）"],
   ["Durable Write Throughput", "持久化写入吞吐", "12,711 durable events/sec with 0 lost writes and 0 lock storms", "12,711 事件/秒，0 丢写，0 乐观锁风暴"],
   ["Domain Isolation", "分域契约隔离", "10 standard domains (all, ui-taste, personal-apps, personal-life, communication, writing, coding, ops, research, benchmark)", "10 大标准记忆域握手过滤，实测 0 跨领域泄漏"],
+  ["Ontology & Pointer Triggers", "本体指针与触发引擎", "Generic entities + 5 built-in drivers (file_block, json_patch, github_repo, webhook, command), transactional outbox, per-binding serialization, drift verify & sync", "通用实体 + 五类内置驱动（file_block、json_patch、github_repo、webhook、command），事务 Outbox、按绑定串行锁与漂移校验"],
   ["Protocols", "接口", "JSON REST API, stdio and Streamable HTTP MCP", "REST JSON 接口、标准输入输出与流式 HTTP MCP"]
 ];
 
@@ -1295,7 +1301,8 @@ const state = {
   revision: 0,
   rules: [],
   commits: [],
-  stageTab: "capsule",
+  stageTab: "ontology",
+  ontologyStep: "updated",
   capsuleStep: "year1",
   firewallClient: "coding",
   wsTab: "rules",
@@ -1598,7 +1605,54 @@ function renderStage() {
   ).join("");
 
   let bodyHtml = "";
-  if (state.stageTab === "capsule") {
+  if (state.stageTab === "ontology") {
+    const steps = lang === "zh"
+      ? [["before", "变更前：旧仓库与旧域名"], ["updated", "一次修改实体 -> 4 处指针自动同步"]]
+      : [["before", "Before: Initial Entity State"], ["updated", "Update Entity Once -> 4 Pointers Auto-Synced"]];
+    const step = state.ontologyStep;
+    const isAfter = step === "updated";
+    const repo = isAfter ? "acme/orbit-sdk" : "acme/old-sdk";
+    const home = isAfter ? "https://orbit.acme.dev" : "https://old.acme.dev";
+    const rev = isAfter ? 2 : 1;
+    const preview = isAfter
+      ? `$ seedmem ontology entity set \\\n  project/acme-sdk \\\n  repo=acme/orbit-sdk \\\n  homepage=https://orbit.acme.dev\n\n// Transactional outbox (4 runs)\n[file_block]  README.md -> ok\n[json_patch]  site/catalog.json -> ok\n[github_repo] acme/orbit-sdk -> 200\n[command]     ./scripts/deploy.sh -> 0`
+      : `// Canonical Entity (project/acme-sdk)\n{\n  "id": "project/acme-sdk",\n  "kind": "project",\n  "title": "Orbit SDK",\n  "fields": {\n    "repo": "acme/old-sdk",\n    "homepage": "https://old.acme.dev"\n  }\n}\n\n// 4 Pointers bound to project/acme-sdk:\n// 1. file_block  -> README.md\n// 2. json_patch  -> site/catalog.json\n// 3. github_repo -> acme/old-sdk\n// 4. command     -> ./scripts/deploy.sh`;
+
+    bodyHtml = `
+      <div class="sub-pills">${steps.map(([id, label]) =>
+        `<button type="button" data-action="ontology-step" data-id="${id}" aria-pressed="${step === id}">${e(label)}</button>`
+      ).join("")}</div>
+      <div class="stage-grid">
+        <div class="stage-card">
+          <div>
+            <h3>${lang === "zh" ? "像指针一样管理实体：改一处，所有引用自动更新" : "Pointer semantics across files, websites, repos, and scripts"}</h3>
+            <p>${lang === "zh" ? "把一个项目、论文或服务存为唯一规范实体，将 README 区块、站点 JSON、GitHub 仓库元数据和部署脚本绑定到它。任何用户都可以直接复用这套通用触发引擎，零耦合、自动执行。" : "Store any project, paper, package, or service as one canonical entity. Bind README sections, site JSON catalogs, GitHub repo metadata, webhooks, or custom code workflows—and let Seedmem propagate updates automatically."}</p>
+          </div>
+          <div class="flow-list">
+            <div class="flow-item">
+              <div class="flow-item-top"><span>file_block — README.md</span><span class="${isAfter ? "status-ok" : "status-blocked"}">${isAfter ? (lang === "zh" ? "已自动同步" : "Auto-Synced") : (lang === "zh" ? "变更前" : "Initial")}</span></div>
+              <strong>${e(home)} (${e(repo)})</strong>
+            </div>
+            <div class="flow-item">
+              <div class="flow-item-top"><span>json_patch — site/catalog.json</span><span class="${isAfter ? "status-ok" : "status-blocked"}">${isAfter ? (lang === "zh" ? "已自动同步" : "Auto-Synced") : (lang === "zh" ? "变更前" : "Initial")}</span></div>
+              <strong>projects[project/acme-sdk].url = ${e(home)}</strong>
+            </div>
+            <div class="flow-item">
+              <div class="flow-item-top"><span>github_repo — GitHub API</span><span class="${isAfter ? "status-ok" : "status-blocked"}">${isAfter ? (lang === "zh" ? "已自动同步" : "Auto-Synced") : (lang === "zh" ? "变更前" : "Initial")}</span></div>
+              <strong>PATCH /repos/${e(repo)} (homepage, description)</strong>
+            </div>
+            <div class="flow-item">
+              <div class="flow-item-top"><span>command — ./scripts/deploy.sh</span><span class="${isAfter ? "status-ok" : "status-blocked"}">${isAfter ? (lang === "zh" ? "exit 0 已触发" : "Triggered (exit 0)") : (lang === "zh" ? "监听 repo, homepage" : "Watching repo, homepage")}</span></div>
+              <strong>SEEDMEM_EVENT_JSON -> entity rev ${rev}</strong>
+            </div>
+          </div>
+        </div>
+        <div class="stage-card">
+          <div><h3>${lang === "zh" ? "规范实体与触发器实况" : "Canonical Entity & Trigger Receipt"}</h3></div>
+          <pre class="code-preview">${e(preview)}</pre>
+        </div>
+      </div>`;
+  } else if (state.stageTab === "capsule") {
     const steps = lang === "zh"
       ? [["day1", "第 1 天：低频小应用写入后休眠"], ["month6", "第 6 个月：静默潜伏，零上下文干扰"], ["year1", "1 年后：在当天活跃助手置顶唤醒"]]
       : [["day1", "Day 1: Saved in Rarely Used Mini-App"], ["month6", "Month 6: Quiet Incubation (Zero Bloat)"], ["year1", "1 Year Later: Woken in Active Assistant"]];
@@ -2048,6 +2102,7 @@ document.addEventListener("click", async (ev) => {
   try {
     switch (action) {
       case "stage-tab": state.stageTab = id; renderStage(); break;
+      case "ontology-step": state.ontologyStep = id; renderStage(); break;
       case "capsule-step": state.capsuleStep = id; renderStage(); break;
       case "fw-client": state.firewallClient = id; renderStage(); break;
       case "ws-tab": state.wsTab = id; renderWorkspace(); break;

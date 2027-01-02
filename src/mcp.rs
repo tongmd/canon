@@ -50,6 +50,9 @@ fn tools(with_dialog: bool) -> Value {
         {"name":"seedmem_status","description":"Read Seedmem protocol version, domain catalog, registered clients, revision, active rule count, agents, and recent conflicts.",
          "inputSchema":{"type":"object","properties":{}}}
     ]);
+    let ontology: Vec<Value> = serde_json::from_str(include_str!("../npm/src/ontology-tools.json"))
+        .expect("ontology tool schemas");
+    specs.as_array_mut().unwrap().extend(ontology);
     if with_dialog {
         specs.as_array_mut().unwrap().push(json!({
             "name":PASSWORD_SAVE,
@@ -91,6 +94,45 @@ async fn call(client: &Client, owner: &str, name: &str, mut args: Value) -> Resu
         bail!("Tool arguments must be an object");
     }
     match name {
+        "seedmem_ontology_upsert" => Ok(serde_json::to_string(
+            &client
+                .upsert_entity(owner, serde_json::from_value(args)?)
+                .await?,
+        )?),
+        "seedmem_ontology_get" => match args.get("id") {
+            Some(id) => Ok(serde_json::to_string(
+                &client
+                    .get_entity(
+                        owner,
+                        id.as_str().ok_or_else(|| anyhow::anyhow!("Invalid id"))?,
+                    )
+                    .await?,
+            )?),
+            None => Ok(serde_json::to_string(&client.list_entities(owner).await?)?),
+        },
+        "seedmem_ontology_bind" => Ok(serde_json::to_string(
+            &client
+                .upsert_binding(owner, serde_json::from_value(args)?)
+                .await?,
+        )?),
+        "seedmem_ontology_triggers" => {
+            let id = args
+                .get("entity_id")
+                .map(|i| {
+                    i.as_str()
+                        .ok_or_else(|| anyhow::anyhow!("Invalid entity_id"))
+                })
+                .transpose()?;
+            Ok(
+                match args.get("action").and_then(Value::as_str).unwrap_or("runs") {
+                    "runs" => serde_json::to_string(&client.list_trigger_runs(owner, id).await?)?,
+                    "bindings" => serde_json::to_string(&client.list_bindings(owner, id).await?)?,
+                    "verify" => serde_json::to_string(&client.verify_ontology(owner, id).await?)?,
+                    "sync" => serde_json::to_string(&client.sync_ontology(owner, id).await?)?,
+                    _ => bail!("Unknown trigger action"),
+                },
+            )
+        }
         "seedmem_recall" => Ok(client
             .recall(owner, &serde_json::from_value::<Recall>(args)?)
             .await?
@@ -195,8 +237,15 @@ async fn dispatch(
                     save_password(save, &request["params"]["arguments"]).await
                 }
                 (
-                    "seedmem_recall" | "seedmem_ingest" | "seedmem_align" | "seedmem_revert"
-                    | "seedmem_status",
+                    "seedmem_recall"
+                    | "seedmem_ingest"
+                    | "seedmem_align"
+                    | "seedmem_revert"
+                    | "seedmem_status"
+                    | "seedmem_ontology_upsert"
+                    | "seedmem_ontology_get"
+                    | "seedmem_ontology_bind"
+                    | "seedmem_ontology_triggers",
                     _,
                 ) => {
                     let args = request

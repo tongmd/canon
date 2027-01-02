@@ -40,6 +40,24 @@ pub fn initialize(db: &Connection) -> Result<()> {
     db.execute_batch(
         "PRAGMA journal_mode=WAL;
          CREATE TABLE IF NOT EXISTS owners (owner TEXT PRIMARY KEY, revision INTEGER NOT NULL);
+         CREATE TABLE IF NOT EXISTS ontology_entities (
+             owner TEXT NOT NULL REFERENCES owners(owner), entity_id TEXT NOT NULL, kind TEXT NOT NULL,
+             active INTEGER NOT NULL, version INTEGER NOT NULL, data TEXT NOT NULL,
+             PRIMARY KEY(owner,entity_id)
+         ) WITHOUT ROWID;
+         CREATE TABLE IF NOT EXISTS ontology_bindings (
+             owner TEXT NOT NULL REFERENCES owners(owner), binding_id TEXT NOT NULL,
+             entity_id TEXT NOT NULL, enabled INTEGER NOT NULL, data TEXT NOT NULL,
+             PRIMARY KEY(owner,binding_id)
+         ) WITHOUT ROWID;
+         CREATE INDEX IF NOT EXISTS ontology_targets ON ontology_bindings(owner,entity_id,enabled);
+         CREATE TABLE IF NOT EXISTS ontology_runs (
+             owner TEXT NOT NULL REFERENCES owners(owner), run_id TEXT NOT NULL, entity_id TEXT NOT NULL,
+             binding_id TEXT NOT NULL, status TEXT NOT NULL, idempotency_key TEXT NOT NULL,
+             created_at TEXT NOT NULL, data TEXT NOT NULL, sequence INTEGER NOT NULL, event TEXT,
+             PRIMARY KEY(owner,run_id), UNIQUE(owner,idempotency_key), UNIQUE(owner,sequence)
+         ) WITHOUT ROWID;
+         CREATE INDEX IF NOT EXISTS ontology_pending ON ontology_runs(owner,binding_id,sequence) WHERE event IS NOT NULL;
          CREATE TABLE IF NOT EXISTS rules (
              owner TEXT NOT NULL REFERENCES owners(owner), rule_id TEXT NOT NULL,
              scope TEXT NOT NULL, project TEXT, active INTEGER NOT NULL, data TEXT NOT NULL,
@@ -297,4 +315,91 @@ pub fn recent_conflicts(db: &Connection, owner: &str) -> Result<Vec<String>> {
         [owner],
     )?;
     Ok(commits.into_iter().flatten().take(16).collect())
+}
+
+use crate::ontology::{Binding, Entity, Event, TriggerRun};
+
+pub fn ontology_entities(db: &Connection, owner: &str) -> Result<Vec<Entity>> {
+    list(
+        db,
+        "SELECT data FROM ontology_entities WHERE owner=?1",
+        [owner],
+    )
+}
+pub fn ontology_bindings(db: &Connection, owner: &str) -> Result<Vec<Binding>> {
+    list(
+        db,
+        "SELECT data FROM ontology_bindings WHERE owner=?1",
+        [owner],
+    )
+}
+pub fn ontology_runs(db: &Connection, owner: &str, id: Option<&str>) -> Result<Vec<TriggerRun>> {
+    list(
+        db,
+        "SELECT data FROM ontology_runs WHERE owner=?1 AND (?2 IS NULL OR entity_id=?2) ORDER BY sequence DESC",
+        params![owner, id],
+    )
+}
+pub fn put_entity(tx: &Transaction, owner: &str, e: &Entity) -> Result<()> {
+    tx.execute("INSERT OR IGNORE INTO owners VALUES(?1,0)", [owner])?;
+    tx.execute(
+        "INSERT OR REPLACE INTO ontology_entities VALUES (?1,?2,?3,?4,?5,?6)",
+        params![
+            owner,
+            e.id,
+            e.kind,
+            e.active,
+            e.version,
+            serde_json::to_string(e)?
+        ],
+    )?;
+    Ok(())
+}
+pub fn put_binding(db: &Connection, owner: &str, b: &Binding) -> Result<()> {
+    db.execute(
+        "INSERT OR REPLACE INTO ontology_bindings VALUES (?1,?2,?3,?4,?5)",
+        params![
+            owner,
+            b.id,
+            b.entity_id,
+            b.enabled,
+            serde_json::to_string(b)?
+        ],
+    )?;
+    Ok(())
+}
+pub fn enqueue(tx: &Transaction, owner: &str, r: &TriggerRun, event: &Event) -> Result<()> {
+    tx.prepare_cached(
+        "INSERT INTO ontology_runs VALUES (?1,?2,?3,?4,'queued',?5,?6,?7,
+ (SELECT COALESCE(MAX(sequence),0)+1 FROM ontology_runs WHERE owner=?1),?8)",
+    )?
+    .execute(params![
+        owner,
+        r.run_id,
+        r.entity_id,
+        r.binding_id,
+        r.idempotency_key,
+        r.created_at.to_rfc3339(),
+        serde_json::to_string(r)?,
+        serde_json::to_string(event)?
+    ])?;
+    Ok(())
+}
+pub fn pending(db: &Connection, owner: &str) -> Result<Vec<(String, String)>> {
+    let mut stmt=db.prepare("SELECT binding_id,run_id FROM ontology_runs WHERE owner=?1 AND event IS NOT NULL ORDER BY sequence")?;
+    Ok(stmt
+        .query_map([owner], |r| Ok((r.get(0)?, r.get(1)?)))?
+        .collect::<rusqlite::Result<_>>()?)
+}
+pub fn load_run(db: &Connection, owner: &str, id: &str) -> Result<(TriggerRun, Event)> {
+    let (data, event): (String, String) = db.query_row(
+        "SELECT data,event FROM ontology_runs WHERE owner=?1 AND run_id=?2",
+        params![owner, id],
+        |r| Ok((r.get(0)?, r.get(1)?)),
+    )?;
+    Ok((serde_json::from_str(&data)?, serde_json::from_str(&event)?))
+}
+pub fn update_run(db: &Connection, owner: &str, r: &TriggerRun) -> Result<()> {
+    db.prepare_cached("UPDATE ontology_runs SET status=?3,data=?4,event=CASE WHEN ?5 THEN NULL ELSE event END WHERE owner=?1 AND run_id=?2")?.execute(params![owner,r.run_id,serde_json::to_value(r.status)?.as_str(),serde_json::to_string(r)?,r.finished_at.is_some()])?;
+    Ok(())
 }

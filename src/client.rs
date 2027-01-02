@@ -150,6 +150,9 @@ impl Remote {
             .request(method, url)
             .query(&[("owner", owner)])
             .query(query);
+        if path.starts_with("/v1/ontology/") {
+            request = request.timeout(Duration::from_secs(120));
+        }
         if let Some(token) = &self.token {
             request = request.bearer_auth(token);
         }
@@ -373,6 +376,209 @@ impl Client {
             }
         }
     }
+}
+
+use crate::ontology::*;
+impl Client {
+    pub async fn upsert_entity(&self, owner: &str, body: Entity) -> Result<EntityReceipt> {
+        match self {
+            Self::Local(e) => Ok(e.upsert_entity(owner, body).await?),
+            Self::Remote(r) => {
+                r.json(
+                    Method::POST,
+                    "/v1/ontology/entities",
+                    owner,
+                    &[],
+                    Some(json!(body)),
+                )
+                .await
+            }
+        }
+    }
+    pub async fn get_entity(&self, owner: &str, id: &str) -> Result<Entity> {
+        match self {
+            Self::Local(e) => Ok(e.get_entity(owner, id)?),
+            Self::Remote(r) => {
+                r.json(
+                    Method::GET,
+                    &format!("/v1/ontology/entities/{}", encode_id(id)?),
+                    owner,
+                    &[],
+                    None,
+                )
+                .await
+            }
+        }
+    }
+    pub async fn list_entities(&self, owner: &str) -> Result<Vec<Entity>> {
+        match self {
+            Self::Local(e) => Ok(e.list_entities(owner)?),
+            Self::Remote(r) => {
+                r.json(Method::GET, "/v1/ontology/entities", owner, &[], None)
+                    .await
+            }
+        }
+    }
+    pub async fn patch_entity_fields(
+        &self,
+        owner: &str,
+        id: &str,
+        body: Fields,
+    ) -> Result<EntityReceipt> {
+        match self {
+            Self::Local(e) => Ok(e.patch_entity_fields(owner, id, body).await?),
+            Self::Remote(r) => {
+                r.json(
+                    Method::PATCH,
+                    &format!("/v1/ontology/entities/{}", encode_id(id)?),
+                    owner,
+                    &[],
+                    Some(json!(body)),
+                )
+                .await
+            }
+        }
+    }
+    pub async fn delete_entity(&self, owner: &str, id: &str) -> Result<EntityReceipt> {
+        match self {
+            Self::Local(e) => Ok(e.delete_entity(owner, id).await?),
+            Self::Remote(r) => {
+                r.json(
+                    Method::DELETE,
+                    &format!("/v1/ontology/entities/{}", encode_id(id)?),
+                    owner,
+                    &[],
+                    None,
+                )
+                .await
+            }
+        }
+    }
+    pub async fn upsert_binding(&self, owner: &str, body: Binding) -> Result<Binding> {
+        match self {
+            Self::Local(e) => Ok(e.upsert_binding(owner, body).await?),
+            Self::Remote(r) => {
+                r.json(
+                    Method::POST,
+                    "/v1/ontology/bindings",
+                    owner,
+                    &[],
+                    Some(json!(body)),
+                )
+                .await
+            }
+        }
+    }
+    pub async fn list_bindings(
+        &self,
+        owner: &str,
+        entity_id: Option<&str>,
+    ) -> Result<Vec<Binding>> {
+        match self {
+            Self::Local(e) => Ok(e.list_bindings(owner, entity_id)?),
+            Self::Remote(r) => {
+                r.json(
+                    Method::GET,
+                    "/v1/ontology/bindings",
+                    owner,
+                    &entity_id
+                        .map(|i| ("entity_id", i.to_string()))
+                        .into_iter()
+                        .collect::<Vec<_>>(),
+                    None,
+                )
+                .await
+            }
+        }
+    }
+    pub async fn delete_binding(&self, owner: &str, id: &str) -> Result<Binding> {
+        match self {
+            Self::Local(e) => Ok(e.delete_binding(owner, id).await?),
+            Self::Remote(r) => {
+                r.json(
+                    Method::DELETE,
+                    &format!("/v1/ontology/bindings/{}", encode_id(id)?),
+                    owner,
+                    &[],
+                    None,
+                )
+                .await
+            }
+        }
+    }
+    pub async fn list_trigger_runs(
+        &self,
+        owner: &str,
+        entity_id: Option<&str>,
+    ) -> Result<Vec<TriggerRun>> {
+        match self {
+            Self::Local(e) => Ok(e.list_trigger_runs(owner, entity_id).await?),
+            Self::Remote(r) => {
+                r.json(
+                    Method::GET,
+                    "/v1/ontology/runs",
+                    owner,
+                    &entity_id
+                        .map(|i| ("entity_id", i.to_string()))
+                        .into_iter()
+                        .collect::<Vec<_>>(),
+                    None,
+                )
+                .await
+            }
+        }
+    }
+    pub async fn verify_ontology(
+        &self,
+        owner: &str,
+        entity_id: Option<&str>,
+    ) -> Result<Vec<VerifyItem>> {
+        match self {
+            Self::Local(e) => Ok(e.verify_ontology(owner, entity_id).await?),
+            Self::Remote(r) => {
+                r.json(
+                    Method::GET,
+                    "/v1/ontology/verify",
+                    owner,
+                    &entity_id
+                        .map(|i| ("entity_id", i.to_string()))
+                        .into_iter()
+                        .collect::<Vec<_>>(),
+                    None,
+                )
+                .await
+            }
+        }
+    }
+    pub async fn sync_ontology(
+        &self,
+        owner: &str,
+        entity_id: Option<&str>,
+    ) -> Result<Vec<TriggerRun>> {
+        match self {
+            Self::Local(e) => Ok(e.sync_ontology(owner, entity_id).await?),
+            Self::Remote(r) => {
+                r.json(
+                    Method::POST,
+                    "/v1/ontology/sync",
+                    owner,
+                    &entity_id
+                        .map(|i| ("entity_id", i.to_string()))
+                        .into_iter()
+                        .collect::<Vec<_>>(),
+                    None,
+                )
+                .await
+            }
+        }
+    }
+}
+fn encode_id(id: &str) -> Result<String> {
+    check_memory_text(id)?;
+    if matches!(id, "" | "." | "..") {
+        bail!("Invalid ontology id");
+    }
+    Ok(id.bytes().map(|b| format!("%{b:02X}")).collect())
 }
 
 #[cfg(test)]

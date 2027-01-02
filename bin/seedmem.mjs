@@ -77,6 +77,7 @@ Commands:
   export         Export full memory as markdown or json
   skill-path     Print local filesystem path to bundled skills/seedmem/SKILL.md
   password       Save or check a local macOS Keychain item (save | status)
+  ontology       Manage canonical entities, bindings, and trigger runs
   serve | bench  Launch native Rust Seedmem single-writer server or 64x64 concurrency benchmark
 
 Common Options:
@@ -107,7 +108,7 @@ async function main() {
   if (cmd === "password" && (rawArgs.length !== 4 || !["save", "status"].includes(rawArgs[1]))) {
     throw new Error("Use seedmem password <save|status> <service> <account>. Never pass the password as an argument.");
   }
-  if (cmd === "serve" || cmd === "bench" || cmd === "password") {
+  if (cmd === "ontology" || cmd === "serve" || cmd === "bench" || cmd === "password") {
     return execNativeSeedmem(rawArgs);
   }
 

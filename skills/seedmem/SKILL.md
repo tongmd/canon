@@ -66,7 +66,12 @@ Record a rule only when the user states a durable preference, correction, or fut
 - **Standing Preference**: Call `seedmem_ingest` with `client_id`, `agent_id`, `scope`, `domains`, `text`, `condition`, and deterministic `idempotency_key`.
 - **Prospective Time Capsule**: Pass `remind_at` (ISO-8601 timestamp, `YYYY-MM-DD`, or `+365d` / `+30d` / `+24h` in CLI/SDK) when the user wants to be reminded weeks or a year later across whichever active assistant they are using at that future date.
 
-### 4. Audit & Revert
+### 4. Ontology & Pointer Triggers
+When multiple files, websites, GitHub repos, or workflow scripts mirror the same underlying entity (such as a project, package, paper, or organization), store the canonical truth once as an **Entity** and bind each target surface as a **Pointer**:
+- **MCP**: Use `seedmem_ontology_upsert` to create/update an entity, `seedmem_ontology_bind` to bind `file_block`, `json_patch`, `github_repo`, `webhook`, or `command` workflows (confirming target paths and commands with the user first), `seedmem_ontology_get` to inspect entities, and `seedmem_ontology_triggers` to check runs, verify drift, or sync.
+- **CLI**: `seedmem ontology entity set <entity_id> key=value ...` mutates the canonical entity once and automatically propagates changes to all enabled bound surfaces; `seedmem ontology verify` checks drift across pointers and `seedmem ontology sync` reconciles them.
+
+### 5. Audit & Revert
 - Inspect current revision, active rule count, domain catalog, and conflict notes via `seedmem_status`.
 - Undo an unwanted merge cleanly via `seedmem_revert` (`--commit-id <uuid>`).
 

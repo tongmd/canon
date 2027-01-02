@@ -138,6 +138,17 @@ export declare class SeedmemClient {
   readonly token?: string;
 
   constructor(options?: SeedmemClientOptions);
+  upsertEntity(body: EntityInput): Promise<EntityReceipt>;
+  getEntity(id: string): Promise<Entity>;
+  listEntities(): Promise<Entity[]>;
+  patchEntityFields(id: string, body: Record<string, unknown>): Promise<EntityReceipt>;
+  deleteEntity(id: string): Promise<EntityReceipt>;
+  upsertBinding(body: BindingInput): Promise<Binding>;
+  listBindings(entityId?: string): Promise<Binding[]>;
+  deleteBinding(id: string): Promise<Binding>;
+  listTriggerRuns(entityId?: string): Promise<TriggerRun[]>;
+  verifyOntology(entityId?: string): Promise<VerifyItem[]>;
+  syncOntology(entityId?: string): Promise<TriggerRun[]>;
   health(): Promise<Record<string, unknown>>;
   protocol(): Promise<Record<string, unknown>>;
   clients(): Promise<Record<string, unknown>>;
@@ -168,4 +179,67 @@ export declare class SeedmemClient {
   history(limit?: number): Promise<Record<string, unknown>>;
   export(format?: "markdown" | "md" | "json"): Promise<string>;
   status(): Promise<Record<string, unknown>>;
+}
+
+export interface Relation {
+  predicate: string;
+  target_id: string;
+  metadata?: Record<string, unknown>;
+}
+export interface EntityInput {
+  id: string;
+  kind: string;
+  title: string;
+  aliases?: string[];
+  fields?: Record<string, unknown>;
+  relations?: Relation[];
+}
+export interface Entity extends Required<EntityInput> {
+  version: number;
+  revision: number;
+  active: boolean;
+  updated_at: string;
+}
+export type DriverKind = "file_block" | "json_patch" | "github_repo" | "webhook" | "command";
+export type TriggerMode = "auto" | "dry_run" | "manual";
+export interface BindingInput {
+  id: string;
+  entity_id: string;
+  name?: string;
+  driver: DriverKind;
+  watch_fields?: string[];
+  config: Record<string, unknown>;
+  mode?: TriggerMode;
+  enabled?: boolean;
+}
+export interface Binding extends Required<BindingInput> { updated_at: string }
+export interface TriggerRun {
+  run_id: string;
+  idempotency_key: string;
+  entity_id: string;
+  entity_version: number;
+  binding_id: string;
+  driver: DriverKind;
+  mode: TriggerMode;
+  changed_fields: string[];
+  status: "queued" | "running" | "succeeded" | "dry_run_ok" | "failed" | "skipped";
+  summary: string;
+  output: unknown;
+  created_at: string;
+  finished_at: string | null;
+}
+export interface EntityReceipt {
+  entity: Entity;
+  revision: number;
+  changed_fields: string[];
+  runs: TriggerRun[];
+}
+export interface VerifyItem {
+  binding_id: string;
+  entity_id: string;
+  driver: DriverKind;
+  in_sync: boolean;
+  summary: string;
+  expected_preview: string;
+  actual_preview: string;
 }

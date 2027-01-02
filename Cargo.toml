@@ -1,6 +1,6 @@
 [package]
 name = "seedmem"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "Apache-2.0"
 description = "A high-concurrency personal memory hub for AI agents"
@@ -17,6 +17,7 @@ dashmap = "6"
 dirs = "6"
 fs2 = "0.4"
 futures = "0.3"
+hmac = "0.12"
 json5 = "0.4"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 rusqlite = { version = "0.37", features = ["bundled"] }

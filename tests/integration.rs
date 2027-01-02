@@ -292,7 +292,7 @@ async fn mcp_transports_and_hooks() {
     )
     .await
     .unwrap();
-    assert_eq!(response["result"]["tools"].as_array().unwrap().len(), 5);
+    assert_eq!(response["result"]["tools"].as_array().unwrap().len(), 9);
     let align_call = json!({
         "jsonrpc": "2.0",
         "method": "tools/call",
@@ -785,4 +785,328 @@ async fn prospective_time_capsule_relay_and_domain_isolation() {
             .context
             .contains("Renew passport")
     );
+}
+
+use seedmem::ontology::{Binding, Entity, Fields, RunStatus};
+use std::fs;
+const PROJECT: &str = "project/acme-cli";
+fn project(id: &str) -> Entity {
+    serde_json::from_value(json!({"id":id,"kind":"project","title":"Acme CLI","fields":{"homepage":"old","details":{"name":"Acme"}}})).unwrap()
+}
+fn binding(id: &str, driver: &str, config: Value) -> Binding {
+    serde_json::from_value(json!({"id":id,"entity_id":PROJECT,"driver":driver,"config":config}))
+        .unwrap()
+}
+fn fields(v: Value) -> Fields {
+    serde_json::from_value(v).unwrap()
+}
+async fn listen(app: Router) -> String {
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap();
+    tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    format!("http://{addr}")
+}
+fn fixture() -> (tempfile::TempDir, Engine) {
+    let dir = tempdir().unwrap();
+    let engine = Engine::open(dir.path().join("test.db"), Default::default()).unwrap();
+    (dir, engine)
+}
+fn block(dir: &tempfile::TempDir) -> Binding {
+    let path = dir.path().join("README.md");
+    fs::write(
+        &path,
+        "intro\n<!-- seedmem:binding=doc -->\nold\n<!-- /seedmem:binding=doc -->\nend",
+    )
+    .unwrap();
+    binding(
+        "doc",
+        "file_block",
+        json!({"path":path,"template":"{{entity.fields.details.name}} {{entity.fields.homepage}} v{{entity.version}}"}),
+    )
+}
+
+#[tokio::test]
+async fn ontology_multi_target() {
+    let (dir, e) = fixture();
+    let (tx, mut rx) = tokio::sync::mpsc::channel(2);
+    let url = listen(Router::new().route(
+        "/",
+        axum::routing::post(
+            move |headers: axum::http::HeaderMap, axum::Json(body): axum::Json<Value>| async move {
+                tx.send((headers, body)).await.unwrap();
+            },
+        ),
+    ))
+    .await;
+    e.upsert_entity("test", project(PROJECT)).await.unwrap();
+    let catalog = dir.path().join("catalog.json");
+    fs::write(
+        &catalog,
+        json!({"publications":[{"id":PROJECT},{"id":"other"}]}).to_string(),
+    )
+    .unwrap();
+    let config = json!({"path":catalog,"operations":[{"path":"site.homepage","value":"{{entity.fields.homepage}}"},{"array_path":"publications","match_key":"id","match_value":"{{entity.id}}","set":{"code":"{{entity.fields.repo}}","url":"{{entity.fields.homepage}}"}}]});
+    fs::write(
+        dir.path().join("workflow.sh"),
+        r#"cat > event.json
+printf '%s' "$SEEDMEM_EVENT_JSON" > env.json
+echo done
+echo detail >&2"#,
+    )
+    .unwrap();
+    for b in [
+        block(&dir),
+        binding("catalog", "json_patch", config),
+        binding(
+            "flow",
+            "command",
+            json!({"cwd":dir.path(),"argv":["sh","workflow.sh"]}),
+        ),
+        binding("notify", "webhook", json!({"url":url})),
+    ] {
+        e.upsert_binding("test", b).await.unwrap();
+    }
+    let changes = fields(json!({"homepage":"https://acme.dev","repo":"acme/cli"}));
+    let receipt = e
+        .patch_entity_fields("test", PROJECT, changes.clone())
+        .await
+        .unwrap();
+    assert_eq!(receipt.changed_fields, ["homepage", "repo"]);
+    assert_eq!(receipt.runs.len(), 4);
+    assert!(
+        receipt
+            .runs
+            .iter()
+            .all(|r| r.status == RunStatus::Succeeded && r.finished_at.is_some()),
+        "{receipt:?}"
+    );
+    assert_eq!(
+        fs::read_to_string(dir.path().join("README.md")).unwrap(),
+        "intro\n<!-- seedmem:binding=doc -->\nAcme https://acme.dev v2\n<!-- /seedmem:binding=doc -->\nend"
+    );
+    assert_eq!(
+        serde_json::from_slice::<Value>(&fs::read(catalog).unwrap()).unwrap(),
+        json!({"site":{"homepage":"https://acme.dev"},"publications":[{"id":PROJECT,"code":"acme/cli","url":"https://acme.dev"},{"id":"other"}]})
+    );
+    let event = fs::read(dir.path().join("event.json")).unwrap();
+    assert_eq!(event, fs::read(dir.path().join("env.json")).unwrap());
+    let event: Value = serde_json::from_slice(&event).unwrap();
+    let flow = receipt
+        .runs
+        .iter()
+        .find(|r| r.binding_id == "flow")
+        .unwrap();
+    assert_eq!(
+        flow.output,
+        json!({"exit_code":0,"stdout":"done\n","stderr":"detail\n"})
+    );
+    assert_eq!(event["run_id"], flow.run_id);
+    let (headers, body) = rx.recv().await.unwrap();
+    assert_eq!(headers["x-seedmem-entity"], PROJECT);
+    assert_eq!(headers["x-seedmem-event"], "entity.updated");
+    let hook = receipt
+        .runs
+        .iter()
+        .find(|r| r.binding_id == "notify")
+        .unwrap();
+    assert_eq!(headers["x-seedmem-run-id"], hook.run_id);
+    assert_eq!(headers["idempotency-key"], hook.idempotency_key);
+    assert_eq!(body["before"]["fields"]["homepage"], "old");
+    assert_eq!(body["after"], event["after"]);
+    assert_eq!(body["after"]["fields"]["repo"], "acme/cli");
+    assert_eq!(body["changed_fields"], json!(["homepage", "repo"]));
+    assert!(
+        e.patch_entity_fields("test", PROJECT, changes)
+            .await
+            .unwrap()
+            .runs
+            .is_empty()
+    );
+    assert_eq!(e.list_trigger_runs("test", None).await.unwrap().len(), 4);
+}
+
+#[tokio::test]
+async fn ontology_github_cli_waits_for_mock() {
+    let (dir, e) = fixture();
+    let (tx, mut rx) = tokio::sync::mpsc::channel(1);
+    let url = listen(Router::new().route(
+        "/repos/acme/cli",
+        axum::routing::patch(
+            move |headers: axum::http::HeaderMap, axum::Json(body): axum::Json<Value>| async move {
+                tx.send((headers, body)).await.unwrap();
+            },
+        ),
+    ))
+    .await;
+    e.upsert_entity("default", project(PROJECT)).await.unwrap();
+    e.upsert_binding("default",binding("github","github_repo",json!({"repo":"acme/cli","api_base":url,"description":"{{entity.title}}","homepage":"{{entity.fields.homepage}}","topics":["{{entity.kind}}"]}))).await.unwrap();
+    drop(e);
+    let output = tokio::process::Command::new(env!("CARGO_BIN_EXE_seedmem"))
+        .current_dir(dir.path())
+        .env_remove("SEEDMEM_URL")
+        .env("SEEDMEM_OWNER", "default")
+        .env("GITHUB_TOKEN", "mock-token")
+        .args([
+            "ontology",
+            "--db",
+            "test.db",
+            "entity",
+            "set",
+            PROJECT,
+            "homepage=https://acme.dev",
+        ])
+        .output()
+        .await
+        .unwrap();
+    assert!(output.status.success(), "{output:?}");
+    let receipt: Value = serde_json::from_slice(&output.stdout).unwrap();
+    assert_eq!(receipt["runs"][0]["status"], "succeeded", "{receipt}");
+    let (headers, body) = rx.try_recv().unwrap();
+    assert_eq!(headers["authorization"], "Bearer mock-token");
+    assert_eq!(
+        body,
+        json!({"description":"Acme CLI","homepage":"https://acme.dev","topics":["project"]})
+    );
+}
+
+#[tokio::test]
+async fn ontology_watch_dry_run_verify_and_sync() {
+    let (dir, e) = fixture();
+    e.upsert_entity("test", project(PROJECT)).await.unwrap();
+    let mut b = block(&dir);
+    b.mode = seedmem::ontology::TriggerMode::DryRun;
+    b.watch_fields = vec!["homepage".into()];
+    e.upsert_binding("test", b.clone()).await.unwrap();
+    assert!(
+        e.patch_entity_fields("test", PROJECT, fields(json!({"repo":"acme/cli"})))
+            .await
+            .unwrap()
+            .runs
+            .is_empty()
+    );
+    let r = e
+        .patch_entity_fields("test", PROJECT, fields(json!({"homepage":"acme.dev"})))
+        .await
+        .unwrap();
+    assert_eq!(r.runs[0].status, RunStatus::DryRunOk);
+    assert!(
+        !fs::read_to_string(dir.path().join("README.md"))
+            .unwrap()
+            .contains("acme.dev")
+    );
+    assert!(!e.verify_ontology("test", None).await.unwrap()[0].in_sync);
+    b.mode = seedmem::ontology::TriggerMode::Manual;
+    e.upsert_binding("test", b).await.unwrap();
+    assert!(
+        e.patch_entity_fields("test", PROJECT, fields(json!({"homepage":"updated"})))
+            .await
+            .unwrap()
+            .runs
+            .is_empty()
+    );
+    assert_eq!(
+        e.sync_ontology("test", Some(PROJECT)).await.unwrap()[0].status,
+        RunStatus::Succeeded
+    );
+    assert!(e.verify_ontology("test", None).await.unwrap()[0].in_sync);
+    block(&dir);
+    assert!(!e.verify_ontology("test", None).await.unwrap()[0].in_sync);
+    e.sync_ontology("test", None).await.unwrap();
+    assert!(e.verify_ontology("test", None).await.unwrap()[0].in_sync);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn ontology_concurrent_writes() {
+    let (dir, e) = fixture();
+    let catalog = dir.path().join("catalog.json");
+    fs::write(&catalog, "{}").unwrap();
+    for n in 0..6 {
+        let id = if n == 0 {
+            PROJECT.into()
+        } else {
+            format!("project/acme-{n}")
+        };
+        e.upsert_entity("test", project(&id)).await.unwrap();
+        let mut b = binding(
+            &format!("json-{n}"),
+            "json_patch",
+            json!({"path":catalog,"operations":[{"path":format!("entry{n}.version"),"value":"{{entity.version}}"},{"path":format!("entry{n}.homepage"),"value":"{{entity.fields.homepage}}"}]}),
+        );
+        b.entity_id = id;
+        e.upsert_binding("test", b).await.unwrap();
+    }
+    e.upsert_binding("test", block(&dir)).await.unwrap();
+    let mut jobs = tokio::task::JoinSet::new();
+    for entity in e.list_entities("test").unwrap() {
+        for i in 0..20 {
+            let e = e.clone();
+            let id = entity.id.clone();
+            jobs.spawn(async move {
+                e.patch_entity_fields(
+                    "test",
+                    &id,
+                    fields(json!({"homepage":i,format!("key{i}"):true})),
+                )
+                .await
+                .unwrap()
+            });
+        }
+    }
+    let mut versions = std::collections::HashSet::new();
+    let mut revisions = std::collections::HashSet::new();
+    while let Some(result) = jobs.join_next().await {
+        let r = result.unwrap();
+        assert!(versions.insert((r.entity.id.clone(), r.entity.version)));
+        assert!(revisions.insert(r.revision));
+        assert_eq!(r.runs.len(), if r.entity.id == PROJECT { 2 } else { 1 });
+        assert!(r.runs.iter().all(|r| r.status == RunStatus::Succeeded));
+    }
+    assert_eq!(versions.len(), 120);
+    let data: Value = serde_json::from_slice(&fs::read(catalog).unwrap()).unwrap();
+    for n in 0..6 {
+        let id = if n == 0 {
+            PROJECT.into()
+        } else {
+            format!("project/acme-{n}")
+        };
+        let entity = e.get_entity("test", &id).unwrap();
+        assert_eq!(entity.version, 21);
+        for i in 0..20 {
+            assert_eq!(entity.fields[&format!("key{i}")], true);
+        }
+        assert_eq!(
+            data[format!("entry{n}")],
+            json!({"version":21,"homepage":entity.fields["homepage"]})
+        );
+    }
+    assert!(
+        e.verify_ontology("test", None)
+            .await
+            .unwrap()
+            .iter()
+            .all(|item| item.in_sync)
+    );
+    let runs = e.list_trigger_runs("test", None).await.unwrap();
+    assert_eq!(runs.len(), 140);
+    assert_eq!(
+        runs.iter()
+            .map(|r| &r.idempotency_key)
+            .collect::<std::collections::HashSet<_>>()
+            .len(),
+        140
+    );
+    for binding in e.list_bindings("test", None).unwrap() {
+        assert_eq!(
+            runs.iter()
+                .filter(|r| r.binding_id == binding.id)
+                .map(|r| r.entity_version)
+                .collect::<Vec<_>>(),
+            (2..=21).rev().collect::<Vec<_>>()
+        );
+    }
+    drop(e);
+    let e = Engine::open(dir.path().join("test.db"), Default::default()).unwrap();
+    assert_eq!(e.get_entity("test", PROJECT).unwrap().version, 21);
+    assert_eq!(e.list_trigger_runs("test", None).await.unwrap().len(), 140);
+    assert!(e.wait_for_runs("test").await.unwrap().is_empty());
 }

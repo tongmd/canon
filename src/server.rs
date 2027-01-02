@@ -57,7 +57,21 @@ pub fn router(engine: Engine, default_owner: String, token: Option<String>) -> R
         default_owner: Arc::from(default_owner),
         started: Instant::now(),
     };
+    let ontology = Router::new()
+        .route("/entities", get(list_entities).post(upsert_entity))
+        .route(
+            "/entities/{entity_id}",
+            get(get_entity)
+                .patch(patch_entity_fields)
+                .delete(delete_entity),
+        )
+        .route("/bindings", get(list_bindings).post(upsert_binding))
+        .route("/bindings/{binding_id}", delete(delete_binding))
+        .route("/runs", get(list_trigger_runs))
+        .route("/verify", get(verify_ontology))
+        .route("/sync", post(sync_ontology));
     let api = Router::new()
+        .nest("/v1/ontology", ontology)
         .route("/v1/protocol", get(protocol_info))
         .route("/v1/handshake", post(handshake))
         .route("/v1/clients", get(clients))
@@ -151,6 +165,9 @@ pub fn router(engine: Engine, default_owner: String, token: Option<String>) -> R
 }
 
 async fn authorize(State(app): State<App>, request: Request, next: Next) -> Response {
+    if app.token.is_none() && request.uri().path().starts_with("/v1/ontology/") {
+        return StatusCode::FORBIDDEN.into_response();
+    }
     if !valid_origin(request.headers()) {
         return (
             StatusCode::FORBIDDEN,
@@ -213,6 +230,7 @@ impl App {
 
 #[derive(Default, Deserialize)]
 struct Params {
+    entity_id: Option<String>,
     owner: Option<String>,
     scopes: Option<String>,
     domains: Option<String>,
@@ -597,6 +615,21 @@ async fn mcp_post(
     {
         return StatusCode::UNSUPPORTED_MEDIA_TYPE.into_response();
     }
+    if app.token.is_none()
+        && let Ok(payload) = serde_json::from_slice::<Value>(&body)
+    {
+        let requests = payload
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or(std::slice::from_ref(&payload));
+        if requests.iter().any(|r| {
+            r.pointer("/params/name")
+                .and_then(Value::as_str)
+                .is_some_and(|s| s.starts_with("seedmem_ontology_"))
+        }) {
+            return StatusCode::FORBIDDEN.into_response();
+        }
+    }
     let client = crate::client::Client::Local(app.engine);
     let owner = params.owner.as_deref().unwrap_or(&app.default_owner);
     if let Err(error) = crate::model::validate_label("owner", owner, 200) {
@@ -627,4 +660,114 @@ async fn mcp_post(
 
 async fn mcp_no_stream() -> impl IntoResponse {
     (StatusCode::METHOD_NOT_ALLOWED, [(header::ALLOW, "POST")])
+}
+
+use crate::ontology::*;
+async fn upsert_entity(
+    State(app): State<App>,
+    Query(params): Query<Params>,
+    Json(body): Json<Entity>,
+) -> Result<Json<EntityReceipt>> {
+    Ok(Json(
+        app.engine
+            .upsert_entity(app.owner(&params.owner), body)
+            .await?,
+    ))
+}
+async fn get_entity(
+    State(app): State<App>,
+    Query(params): Query<Params>,
+    Path(id): Path<String>,
+) -> Result<Json<Entity>> {
+    Ok(Json(app.engine.get_entity(app.owner(&params.owner), &id)?))
+}
+async fn list_entities(
+    State(app): State<App>,
+    Query(params): Query<Params>,
+) -> Result<Json<Vec<Entity>>> {
+    Ok(Json(app.engine.list_entities(app.owner(&params.owner))?))
+}
+async fn patch_entity_fields(
+    State(app): State<App>,
+    Query(params): Query<Params>,
+    Path(id): Path<String>,
+    Json(body): Json<Fields>,
+) -> Result<Json<EntityReceipt>> {
+    Ok(Json(
+        app.engine
+            .patch_entity_fields(app.owner(&params.owner), &id, body)
+            .await?,
+    ))
+}
+async fn delete_entity(
+    State(app): State<App>,
+    Query(params): Query<Params>,
+    Path(id): Path<String>,
+) -> Result<Json<EntityReceipt>> {
+    Ok(Json(
+        app.engine
+            .delete_entity(app.owner(&params.owner), &id)
+            .await?,
+    ))
+}
+async fn upsert_binding(
+    State(app): State<App>,
+    Query(params): Query<Params>,
+    Json(body): Json<Binding>,
+) -> Result<Json<Binding>> {
+    Ok(Json(
+        app.engine
+            .upsert_binding(app.owner(&params.owner), body)
+            .await?,
+    ))
+}
+async fn list_bindings(
+    State(app): State<App>,
+    Query(params): Query<Params>,
+) -> Result<Json<Vec<Binding>>> {
+    Ok(Json(app.engine.list_bindings(
+        app.owner(&params.owner),
+        params.entity_id.as_deref(),
+    )?))
+}
+async fn delete_binding(
+    State(app): State<App>,
+    Query(params): Query<Params>,
+    Path(id): Path<String>,
+) -> Result<Json<Binding>> {
+    Ok(Json(
+        app.engine
+            .delete_binding(app.owner(&params.owner), &id)
+            .await?,
+    ))
+}
+async fn list_trigger_runs(
+    State(app): State<App>,
+    Query(params): Query<Params>,
+) -> Result<Json<Vec<TriggerRun>>> {
+    Ok(Json(
+        app.engine
+            .list_trigger_runs(app.owner(&params.owner), params.entity_id.as_deref())
+            .await?,
+    ))
+}
+async fn verify_ontology(
+    State(app): State<App>,
+    Query(params): Query<Params>,
+) -> Result<Json<Vec<VerifyItem>>> {
+    Ok(Json(
+        app.engine
+            .verify_ontology(app.owner(&params.owner), params.entity_id.as_deref())
+            .await?,
+    ))
+}
+async fn sync_ontology(
+    State(app): State<App>,
+    Query(params): Query<Params>,
+) -> Result<Json<Vec<TriggerRun>>> {
+    Ok(Json(
+        app.engine
+            .sync_ontology(app.owner(&params.owner), params.entity_id.as_deref())
+            .await?,
+    ))
 }

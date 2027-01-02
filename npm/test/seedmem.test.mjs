@@ -319,7 +319,7 @@ test("Stdio MCP server supports newline JSON-RPC and Content-Length framing", as
       .map((l) => JSON.parse(l));
     assert.equal(lines.length, 4);
     assert.equal(lines[0].result.serverInfo.name, "seedmem");
-    assert.equal(lines[1].result.tools.length, process.platform === "darwin" ? 6 : 5);
+    assert.equal(lines[1].result.tools.length, process.platform === "darwin" ? 10 : 9);
     assert.match(lines[3].result.content[0].text, /Keep collaborator follow-ups concise/);
   } finally {
     await mock.close();

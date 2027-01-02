@@ -27,6 +27,13 @@ struct Cli {
 
 #[derive(Subcommand)]
 enum Command {
+    /// Manage canonical entities and pointer triggers.
+    Ontology {
+        #[command(flatten)]
+        access: Access,
+        #[command(subcommand)]
+        command: Ontology,
+    },
     /// Run the dashboard, HTTP API, and Streamable HTTP MCP.
     Serve(Serve),
     /// Run newline-delimited Stdio MCP.
@@ -371,6 +378,7 @@ async fn main() -> Result<()> {
         error.exit()
     });
     match cli.command {
+        Command::Ontology { access, command } => command.run(access).await?,
         Command::Serve(options) => serve(options).await?,
         Command::Mcp(access) => mcp::stdio(access.client()?, access.owner).await?,
         Command::Hook { access, format } => hook::run(format, &access).await,
@@ -575,4 +583,110 @@ async fn main() -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[derive(Subcommand)]
+enum Ontology {
+    #[command(subcommand)]
+    Entity(EntityCommand),
+    #[command(subcommand)]
+    Bind(BindingCommand),
+    Runs {
+        entity_id: Option<String>,
+    },
+    Verify {
+        entity_id: Option<String>,
+    },
+    Sync {
+        entity_id: Option<String>,
+    },
+}
+#[derive(Subcommand)]
+enum EntityCommand {
+    /// Replace an entity with a JSON object.
+    Upsert {
+        json: String,
+    },
+    /// Merge top-level fields. Values may be JSON or plain text.
+    Set {
+        id: String,
+        #[arg(required = true)]
+        assignments: Vec<String>,
+    },
+    Get {
+        id: String,
+    },
+    List,
+    Delete {
+        id: String,
+    },
+}
+#[derive(Subcommand)]
+enum BindingCommand {
+    /// Add or replace a binding with a JSON object.
+    Add {
+        json: String,
+    },
+    List {
+        entity_id: Option<String>,
+    },
+    Delete {
+        id: String,
+    },
+}
+impl Ontology {
+    async fn run(self, access: Access) -> Result<()> {
+        let client = access.client()?;
+        let owner = &access.owner;
+        match self {
+            Self::Entity(cmd) => match cmd {
+                EntityCommand::Upsert { json } => print_json(
+                    client
+                        .upsert_entity(owner, serde_json::from_str(&json)?)
+                        .await?,
+                ),
+                EntityCommand::Get { id } => print_json(client.get_entity(owner, &id).await?),
+                EntityCommand::List => print_json(client.list_entities(owner).await?),
+                EntityCommand::Delete { id } => print_json(client.delete_entity(owner, &id).await?),
+                EntityCommand::Set { id, assignments } => {
+                    let mut fields = serde_json::Map::new();
+                    for pair in assignments {
+                        let (key, value) = pair
+                            .split_once('=')
+                            .filter(|(key, _)| !key.is_empty())
+                            .context("Expected key=value")?;
+                        fields.insert(
+                            key.into(),
+                            serde_json::from_str(value).unwrap_or_else(|_| value.into()),
+                        );
+                    }
+                    print_json(client.patch_entity_fields(owner, &id, fields).await?)
+                }
+            },
+            Self::Bind(cmd) => match cmd {
+                BindingCommand::Add { json } => print_json(
+                    client
+                        .upsert_binding(owner, serde_json::from_str(&json)?)
+                        .await?,
+                ),
+                BindingCommand::List { entity_id } => {
+                    print_json(client.list_bindings(owner, entity_id.as_deref()).await?)
+                }
+                BindingCommand::Delete { id } => {
+                    print_json(client.delete_binding(owner, &id).await?)
+                }
+            },
+            Self::Runs { entity_id } => print_json(
+                client
+                    .list_trigger_runs(owner, entity_id.as_deref())
+                    .await?,
+            ),
+            Self::Verify { entity_id } => {
+                print_json(client.verify_ontology(owner, entity_id.as_deref()).await?)
+            }
+            Self::Sync { entity_id } => {
+                print_json(client.sync_ontology(owner, entity_id.as_deref()).await?)
+            }
+        }
+    }
 }

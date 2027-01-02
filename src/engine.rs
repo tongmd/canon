@@ -1,3 +1,4 @@
+mod triggers;
 use crate::{
     consolidator::{MatchIndex, consolidate},
     model::{
@@ -51,15 +52,18 @@ struct Registry {
     users: DashMap<String, Arc<UserActorHandle>>,
     // Stop checkpointing after the registry drops and joins its owner writers.
     checkpointer: storage::Checkpointer,
+    triggers: Arc<triggers::Executor>,
 }
 
 pub struct UserActorHandle {
+    ontology: Arc<ArcSwap<triggers::Snapshot>>,
     tx: mpsc::Sender<Command>,
     snapshot: Arc<ArcSwap<CompiledSnapshot>>,
     worker: Option<std::thread::JoinHandle<()>>,
 }
 
 enum Command {
+    Ontology(Box<dyn FnOnce(&mut Actor) + Send>),
     Ingest(IngestEvent, Instant, oneshot::Sender<Result<Receipt>>),
     Revert(Revert, Instant, oneshot::Sender<Result<Receipt>>),
     Handshake(HandshakeRequest, oneshot::Sender<Result<HandshakeResponse>>),
@@ -184,6 +188,7 @@ impl Engine {
             lock,
             users: DashMap::new(),
             checkpointer,
+            triggers: Arc::new(triggers::Executor::new()?),
         }));
         for (owner, revision) in owners {
             engine
@@ -196,19 +201,29 @@ impl Engine {
 
     fn start_actor(&self, owner: String, revision: u64) -> anyhow::Result<Arc<UserActorHandle>> {
         let db = storage::connect(&self.0.db, self.0.durability)?;
-        let mut actor = Actor::load(db, owner, revision, Arc::clone(&self.0.checkpointer.dirty))?;
-        let snapshot = Arc::new(ArcSwap::from_pointee(actor.compile()));
         let (tx, rx) = mpsc::channel(QUEUE_SIZE);
+        let triggers = triggers::State::load(&db, &owner, tx.downgrade(), self.0.triggers.clone())?;
+        let ontology = triggers.snapshot.clone();
+        let mut actor = Actor::load(
+            db,
+            owner,
+            revision,
+            Arc::clone(&self.0.checkpointer.dirty),
+            triggers,
+        )?;
+        let snapshot = Arc::new(ArcSwap::from_pointee(actor.compile()));
         let published = Arc::clone(&snapshot);
         let lock = Arc::clone(&self.0.lock);
         let worker = std::thread::Builder::new()
             .name("seedmem-writer".into())
             .spawn(move || {
                 let _lock = lock;
+                actor.resume_runs();
                 actor.run(rx, &published);
                 drop(actor);
             })?;
         Ok(Arc::new(UserActorHandle {
+            ontology,
             tx,
             snapshot,
             worker: Some(worker),
@@ -477,6 +492,7 @@ impl UserActorHandle {
 }
 
 struct Actor {
+    triggers: triggers::State,
     owner: String,
     db: Connection,
     rules: HashMap<String, Arc<Rule>>,
@@ -498,6 +514,7 @@ impl Actor {
         owner: String,
         revision: u64,
         dirty_wal: Arc<AtomicBool>,
+        triggers: triggers::State,
     ) -> anyhow::Result<Self> {
         let rules = storage::rules(&db, &owner)?;
         let clients: BTreeMap<_, _> = storage::clients(&db, &owner)?.into_iter().collect();
@@ -519,6 +536,7 @@ impl Actor {
             agents: HashMap::new(),
             recent_conflicts,
             dirty_wal,
+            triggers,
         };
         for record in &events {
             actor.track(record, Utc::now());
@@ -615,6 +633,7 @@ impl Actor {
         let mut next = None;
         while let Some(command) = next.take().or_else(|| rx.blocking_recv()) {
             match command {
+                Command::Ontology(job) => job(self),
                 Command::Ingest(event, start, reply) => {
                     let mut jobs = vec![(event, start, reply)];
                     while jobs.len() < GROUP_SIZE {

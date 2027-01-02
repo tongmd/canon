@@ -289,11 +289,18 @@ function checkMemory(value) {
   }
 }
 
+function ontologyId(id) {
+  checkMemory(id);
+  if (!id || id === "." || id === "..") throw new Error("Invalid ontology id");
+  return encodeURIComponent(id);
+}
+
 export class SeedmemClient {
   constructor(options = {}) {
     this.base = normalizeBaseUrl(options.url);
     this.owner = (options.owner || process.env.SEEDMEM_OWNER || "default").trim();
     this.clientId = (options.clientId || process.env.SEEDMEM_CLIENT_ID || "").trim() || undefined;
+    this.ontologyTimeoutMs = Number(options.timeoutMs || 120000);
     this.timeoutMs = Number(options.timeoutMs || 15000);
     this.token = readTokenFromEnvOrDisk({
       token: options.token,
@@ -340,7 +347,7 @@ export class SeedmemClient {
       method,
       headers,
       body: serializedBody,
-      timeoutMs: this.timeoutMs,
+      timeoutMs: routePath.startsWith("/v1/ontology/") ? this.ontologyTimeoutMs : this.timeoutMs,
     });
     if (res.status < 200 || res.status >= 300) {
       let detail = `HTTP ${res.status}`;
@@ -356,6 +363,50 @@ export class SeedmemClient {
     }
     if (expectText) return res.text;
     return res.text ? JSON.parse(res.text) : {};
+  }
+
+  async upsertEntity(body) {
+    return this.request("POST", "/v1/ontology/entities", { body });
+  }
+
+  async getEntity(id) {
+    return this.request("GET", `/v1/ontology/entities/${ontologyId(id)}`);
+  }
+
+  async listEntities() {
+    return this.request("GET", "/v1/ontology/entities");
+  }
+
+  async patchEntityFields(id, body) {
+    return this.request("PATCH", `/v1/ontology/entities/${ontologyId(id)}`, { body });
+  }
+
+  async deleteEntity(id) {
+    return this.request("DELETE", `/v1/ontology/entities/${ontologyId(id)}`);
+  }
+
+  async upsertBinding(body) {
+    return this.request("POST", "/v1/ontology/bindings", { body });
+  }
+
+  async listBindings(entityId) {
+    return this.request("GET", "/v1/ontology/bindings", { query: { entity_id: entityId } });
+  }
+
+  async deleteBinding(id) {
+    return this.request("DELETE", `/v1/ontology/bindings/${ontologyId(id)}`);
+  }
+
+  async listTriggerRuns(entityId) {
+    return this.request("GET", "/v1/ontology/runs", { query: { entity_id: entityId } });
+  }
+
+  async verifyOntology(entityId) {
+    return this.request("GET", "/v1/ontology/verify", { query: { entity_id: entityId } });
+  }
+
+  async syncOntology(entityId) {
+    return this.request("POST", "/v1/ontology/sync", { query: { entity_id: entityId } });
   }
 
   async health() {
