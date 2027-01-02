@@ -233,7 +233,7 @@ pub fn consolidate(
     } else {
         result
             .alignment_notes
-            .push("Canon auto-classified rule domains from scope, project, and content.".into());
+            .push("Seedmem auto-classified rule domains from scope, project, and content.".into());
         infer_domains(
             &event.scope,
             event.project.as_deref(),

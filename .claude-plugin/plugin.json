@@ -1,9 +1,10 @@
 {
-  "name": "canon-memory",
-  "version": "0.2.0",
+  "name": "seedmem",
+  "version": "0.1.0",
   "description": "High-concurrency personal memory hub with client manifest handshake and domain alignment",
   "author": { "name": "Tong Zhang" },
-  "repository": "https://github.com/tongmd/canon",
-  "license": "MIT",
-  "keywords": ["personal-memory", "agent-skills", "mcp", "canon"]
+  "homepage": "https://seedmem.com",
+  "repository": "https://github.com/tongmd/seedmem",
+  "license": "LicenseRef-MITNC-1.0",
+  "keywords": ["personal-memory", "agent-skills", "mcp", "seedmem"]
 }

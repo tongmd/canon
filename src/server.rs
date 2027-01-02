@@ -1,7 +1,7 @@
 use crate::{
     engine::Engine,
     mcp,
-    model::{Error, IngestEvent, Kind, Result, Revert, Rule, global, hash},
+    model::{Error, IngestEvent, Kind, Result, Revert, global},
     protocol::{
         AlignRequest, AlignResult, HandshakeRequest, HandshakeResponse, PROTOCOL_EDITION,
         PROTOCOL_VERSION, ProtocolDescriptor, preset_manifests,
@@ -39,10 +39,10 @@ impl IntoResponse for Error {
             Self::Missing(message) => (StatusCode::NOT_FOUND, message),
             Self::Stale(message) => (StatusCode::UNPROCESSABLE_ENTITY, message),
             Self::Internal(detail) => {
-                eprintln!("Canon API: {detail}");
+                eprintln!("Seedmem API: {detail}");
                 (
                     StatusCode::INTERNAL_SERVER_ERROR,
-                    "Canon could not complete the request".into(),
+                    "Seedmem could not complete the request".into(),
                 )
             }
         };
@@ -69,7 +69,7 @@ pub fn router(engine: Engine, default_owner: String, token: Option<String>) -> R
         .route("/v1/sync", get(sync_delta))
         .route("/v1/events", post(ingest))
         .route("/v1/events/batch", post(batch))
-        .route("/v1/memory", get(recall).post(legacy))
+        .route("/v1/memory", get(recall))
         .route("/v1/rules", get(rules))
         .route("/v1/rules/{rule_id}", delete(delete_rule))
         .route("/v1/merges", get(history))
@@ -92,11 +92,11 @@ pub fn router(engine: Engine, default_owner: String, token: Option<String>) -> R
             get(|| async { Html(include_str!("../web/index.html")) }),
         )
         .route(
-            "/assets/canon-logo.svg",
+            "/assets/seedmem-logo.svg",
             get(|| async {
                 (
                     [(header::CONTENT_TYPE, "image/svg+xml")],
-                    include_str!("../assets/canon-logo.svg"),
+                    include_str!("../assets/seedmem-logo.svg"),
                 )
             }),
         )
@@ -105,7 +105,7 @@ pub fn router(engine: Engine, default_owner: String, token: Option<String>) -> R
             get(|| async {
                 (
                     [(header::CONTENT_TYPE, "image/svg+xml")],
-                    include_str!("../assets/canon-logo.svg"),
+                    include_str!("../assets/seedmem-logo.svg"),
                 )
             }),
         )
@@ -123,16 +123,16 @@ pub fn router(engine: Engine, default_owner: String, token: Option<String>) -> R
             get(|| async {
                 (
                     [(header::CONTENT_TYPE, "image/png")],
-                    include_bytes!("../assets/canon-icon-192.png").as_slice(),
+                    include_bytes!("../assets/seedmem-icon-192.png").as_slice(),
                 )
             }),
         )
         .route(
-            "/canon-banner.png",
+            "/seedmem-banner.png",
             get(|| async {
                 (
                     [(header::CONTENT_TYPE, "image/png")],
-                    include_bytes!("../assets/canon-banner.png").as_slice(),
+                    include_bytes!("../assets/seedmem-banner.png").as_slice(),
                 )
             }),
         )
@@ -229,7 +229,7 @@ struct Params {
 
 async fn health(State(app): State<App>) -> Json<Value> {
     Json(
-        json!({"status":"ok","service":"canon","version":env!("CARGO_PKG_VERSION"),
+        json!({"status":"ok","service":"seedmem","version":env!("CARGO_PKG_VERSION"),
         "protocol_version":PROTOCOL_VERSION,"protocol_edition":PROTOCOL_EDITION,
         "owners":app.engine.owner_count(),"uptime_ms":app.started.elapsed().as_millis()}),
     )
@@ -560,7 +560,7 @@ async fn export(State(app): State<App>, Query(params): Query<Params>) -> Result<
         "json" => Ok((
             [(
                 header::CONTENT_DISPOSITION,
-                "attachment; filename=canon.json",
+                "attachment; filename=seedmem.json",
             )],
             Json(document),
         )
@@ -568,242 +568,16 @@ async fn export(State(app): State<App>, Query(params): Query<Params>) -> Result<
         "md" | "markdown" => Ok((
             [
                 (header::CONTENT_TYPE, "text/markdown; charset=utf-8"),
-                (header::CONTENT_DISPOSITION, "attachment; filename=canon.md"),
+                (
+                    header::CONTENT_DISPOSITION,
+                    "attachment; filename=seedmem.md",
+                ),
             ],
             document.markdown(),
         )
             .into_response()),
         _ => Err(Error::Invalid("Use format=json or format=markdown".into())),
     }
-}
-
-#[derive(Deserialize)]
-struct Legacy {
-    owner: Option<String>,
-    operation: String,
-    #[serde(default = "empty_object")]
-    arguments: Value,
-}
-
-fn empty_object() -> Value {
-    json!({})
-}
-
-fn legacy_rule(rule: &Rule) -> Value {
-    let mut attributes = rule.attributes.clone();
-    attributes.remove("canon_legacy_id");
-    let original_source = attributes.remove("canon_original_source_id");
-    attributes.remove("condition");
-    attributes.remove("expires_at");
-    if let Some(condition) = &rule.condition {
-        attributes.insert("condition".into(), json!(condition));
-    }
-    if let Some(expiry) = rule.expires_at {
-        attributes.insert("expires_at".into(), json!(expiry));
-    }
-    json!({"id":rule.attributes.get("canon_legacy_id").and_then(Value::as_str).unwrap_or(&rule.id),
-        "scope":rule.scope,"project":rule.project,"text":rule.text,"evidence":rule.evidence,
-        "source_id":original_source.as_ref().and_then(Value::as_str).unwrap_or(&rule.source_id),"updated_at":rule.updated_at,"attributes":attributes})
-}
-
-#[derive(Deserialize)]
-struct LegacyApply {
-    rule_id: String,
-    scope: String,
-    project: Option<String>,
-    text: Option<String>,
-    source_id: String,
-    #[serde(default)]
-    evidence: String,
-    #[serde(default)]
-    attributes: serde_json::Map<String, Value>,
-}
-
-async fn legacy(State(app): State<App>, Json(body): Json<Legacy>) -> Result<Json<Value>> {
-    let owner = app.owner(&body.owner);
-    let args = body.arguments;
-    if !args.is_object() {
-        return Err(Error::Invalid("arguments must be an object".into()));
-    }
-    let valid = |e: serde_json::Error| Error::Invalid(e.to_string());
-    let response = match body.operation.as_str() {
-        "snapshot" => {
-            let snapshot = app.engine.snapshot(owner)?;
-            let rules: Vec<_> = snapshot
-                .rules
-                .iter()
-                .filter(|r| r.active)
-                .map(|r| legacy_rule(r))
-                .collect();
-            json!({"revision":snapshot.revision.to_string(),"rules":rules})
-        }
-        "recall" => {
-            let mut request: Recall = serde_json::from_value(args.clone()).map_err(valid)?;
-            if request.scopes.is_empty() {
-                request.scopes.push("global".into());
-            }
-            let current = app.engine.snapshot(owner)?;
-            let historical = args
-                .get("revision")
-                .filter(|revision| !revision.is_null())
-                .map(|revision| {
-                    revision
-                        .as_str()
-                        .unwrap_or_default()
-                        .parse::<u64>()
-                        .map_err(|_| Error::Invalid("Invalid revision".into()))
-                })
-                .transpose()?;
-            let historical_snapshot;
-            let snapshot = if let Some(revision) =
-                historical.filter(|revision| *revision != current.revision)
-            {
-                let export = app.engine.export(owner).await?;
-                if revision > export.revision {
-                    return Err(Error::Missing("Revision was not found".into()));
-                }
-                let mut rules: std::collections::HashMap<_, _> = export
-                    .rules
-                    .into_iter()
-                    .map(|rule| (rule.id.clone(), rule))
-                    .collect();
-                for commit in export
-                    .commits
-                    .into_iter()
-                    .take_while(|commit| commit.revision > revision)
-                {
-                    for (id, before) in commit.rule_ids.into_iter().zip(commit.before_json) {
-                        if let Some(rule) = before {
-                            rules.insert(id, Arc::new(rule));
-                        } else {
-                            rules.remove(&id);
-                        }
-                    }
-                }
-                historical_snapshot = crate::search::CompiledSnapshot::new(
-                    revision,
-                    rules.into_values(),
-                    Vec::new(),
-                    Vec::new(),
-                );
-                &historical_snapshot
-            } else {
-                &current
-            };
-            let memory = snapshot.recall(&request);
-            let available: std::collections::BTreeSet<_> = snapshot
-                .rules
-                .iter()
-                .filter(|r| r.active && (r.project.is_none() || r.project == request.project))
-                .map(|r| &r.scope)
-                .collect();
-            if !request.scopes.iter().any(|scope| scope == "global") {
-                request.scopes.push("global".into());
-            }
-            request.scopes.sort_unstable();
-            request.scopes.dedup();
-            json!({"revision":memory.revision.to_string(),"scopes":request.scopes,"project":request.project,
-                "rules":memory.rules.iter().map(|r|legacy_rule(r)).collect::<Vec<_>>(),"available_scopes":available,"context":memory.context})
-        }
-        "apply" => {
-            let mut payload: LegacyApply = serde_json::from_value(args).map_err(valid)?;
-            let snapshot = app.engine.snapshot(owner)?;
-            let exact = snapshot.rules.iter().find(|rule| {
-                rule.scope == payload.scope
-                    && rule.project == payload.project
-                    && rule
-                        .attributes
-                        .get("canon_legacy_id")
-                        .and_then(Value::as_str)
-                        .unwrap_or(&rule.id)
-                        == payload.rule_id
-            });
-            let canonical = exact.map(|rule| rule.id.clone()).unwrap_or_else(|| {
-                format!(
-                    "legacy-{}",
-                    &hash(&format!(
-                        "{}\0{}\0{}",
-                        payload.scope,
-                        payload.project.as_deref().unwrap_or(""),
-                        payload.rule_id
-                    ))[..32]
-                )
-            });
-            if canonical != payload.rule_id {
-                payload
-                    .attributes
-                    .insert("canon_legacy_id".into(), json!(payload.rule_id));
-            }
-            let condition = payload
-                .attributes
-                .get("condition")
-                .and_then(Value::as_str)
-                .map(str::to_owned);
-            let expires_at = payload
-                .attributes
-                .get("expires_at")
-                .filter(|v| !v.is_null())
-                .cloned()
-                .map(serde_json::from_value)
-                .transpose()
-                .map_err(valid)?;
-            let kind = if payload.text.is_some() {
-                Kind::Upsert
-            } else {
-                Kind::Delete
-            };
-            let receipt = app
-                .engine
-                .ingest(
-                    owner,
-                    IngestEvent {
-                        rule_id: Some(canonical),
-                        scope: payload.scope,
-                        project: payload.project,
-                        text: payload.text.unwrap_or_default(),
-                        idempotency_key: payload.source_id.clone(),
-                        kind,
-                        evidence: payload.evidence,
-                        agent_id: if payload.source_id.starts_with("liveui") {
-                            "liveui".into()
-                        } else {
-                            "recallos".into()
-                        },
-                        condition,
-                        remind_at: None,
-                        expires_at,
-                        attributes: payload.attributes,
-                        priority: exact.map_or(0, |rule| rule.priority),
-                        active: Some(true),
-                        client_id: None,
-                        domains: Vec::new(),
-                    },
-                )
-                .await?;
-            json!({"revision":receipt.revision.to_string(),"status":if receipt.status == "already_processed" {"already_processed"} else {"updated"},
-                "source_id":payload.source_id,"rule_id":payload.rule_id})
-        }
-        "revert" => {
-            let reverts = args.get("source_id").cloned().unwrap_or(Value::Null);
-            let receipt = app
-                .engine
-                .revert(owner, serde_json::from_value(args).map_err(valid)?)
-                .await?;
-            json!({"revision":receipt.revision.to_string(),"status":receipt.status,"reverts":reverts})
-        }
-        "history" => {
-            let limit = args
-                .get("limit")
-                .and_then(Value::as_u64)
-                .unwrap_or(20)
-                .min(1000) as usize;
-            let history = app.engine.history(owner, None, limit).await?;
-            json!({"commits":history.into_iter().map(|commit|json!({"revision":commit.revision.to_string(),
-                "message":format!("Canon {} · {} event(s)",commit.kind,commit.event_count),"commit_id":commit.commit_id})).collect::<Vec<_>>()})
-        }
-        _ => return Err(Error::Invalid("Unknown memory operation".into())),
-    };
-    Ok(Json(response))
 }
 
 async fn mcp_post(

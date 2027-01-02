@@ -5,21 +5,21 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="color-scheme" content="light">
 <meta name="theme-color" content="#ffffff">
-<meta name="description" content="Canon: open-source personal memory infrastructure for AI agents and apps. Harvest existing agent rules in 10 seconds, isolate context by domain manifest, and relay time-capsule reminders across active assistants.">
+<meta name="description" content="Seedmem shares personal preferences and reminders across AI agents. Control which domains each app can read or write.">
 <meta property="og:type" content="website">
-<meta property="og:url" content="https://canon.ulemii.com/">
-<meta property="og:title" content="Canon — Memory That Outlives Every App and Agent">
+<meta property="og:url" content="https://seedmem.com/">
+<meta property="og:title" content="Seedmem — Memory That Outlives Every App and Agent">
 <meta property="og:description" content="Teach one agent, isolate by domain, and wake reminders across active assistants a year later. Single-writer Rust engine, zero-config npm installer, MCP, and universal skill.">
-<meta property="og:image" content="https://canon.ulemii.com/canon-banner.png">
+<meta property="og:image" content="https://seedmem.com/seedmem-banner.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Canon — Memory That Outlives Every App and Agent">
+<meta name="twitter:title" content="Seedmem — Memory That Outlives Every App and Agent">
 <meta name="twitter:description" content="Domain-aligned personal memory hub for Claude Code, Codex, Antigravity, Cursor, OpenClaw, and personal apps.">
-<meta name="twitter:image" content="https://canon.ulemii.com/canon-banner.png">
-<title>Canon — Personal Memory Infrastructure</title>
-<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=20261221b">
-<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png?v=20261221b">
-<link rel="shortcut icon" href="/favicon.ico?v=20261221b">
-<link rel="apple-touch-icon" sizes="192x192" href="/apple-touch-icon.png?v=20261221b">
+<meta name="twitter:image" content="https://seedmem.com/seedmem-banner.png">
+<title>Seedmem — Personal Memory Infrastructure</title>
+<link rel="icon" type="image/svg+xml" href="/favicon.svg?v=seedmem-010">
+<link rel="icon" type="image/png" sizes="96x96" href="/favicon-96x96.png?v=seedmem-010">
+<link rel="shortcut icon" href="/favicon.ico?v=seedmem-010">
+<link rel="apple-touch-icon" sizes="192x192" href="/apple-touch-icon.png?v=seedmem-010">
 <style>
 :root {
   color-scheme: light;
@@ -917,18 +917,15 @@ dialog::backdrop {
 <body>
 <header class="site-header">
   <div class="container header-inner">
-    <a class="brand" href="#top" aria-label="Canon">
+    <a class="brand" href="#top" aria-label="Seedmem">
       <span class="brand-mark">
         <svg viewBox="0 0 256 256" fill="none" aria-hidden="true">
           <rect width="256" height="256" rx="56" fill="#141416"/>
-          <path d="M 190.4 72.4 A 80 80 0 1 0 190.4 183.6" stroke="#F5F5F7" stroke-width="22" stroke-linecap="butt"/>
-          <rect x="106" y="98" width="58" height="14" rx="2" fill="#F5F5F7"/>
-          <rect x="88" y="121" width="76" height="14" rx="2" fill="#F5F5F7"/>
-          <rect x="120" y="144" width="44" height="14" rx="2" fill="#F5F5F7"/>
-          <rect x="178" y="98" width="16" height="60" rx="3" fill="#0A84FF"/>
+          <path d="M155 69H105C59 69 59 128 105 128H151C197 128 197 187 151 187H79" stroke="#F5F5F7" stroke-width="24" stroke-linecap="round"/>
+          <path d="M152 92Q151 40 207 40Q207 92 152 92Z" fill="#0A84FF"/>
         </svg>
       </span>
-      <span>Canon</span>
+      <span>Seedmem</span>
     </a>
     <div class="header-right">
       <nav class="site-nav" aria-label="Primary">
@@ -936,13 +933,13 @@ dialog::backdrop {
         <a href="#moat" data-i="navMoat">Architecture</a>
         <a href="#sandbox" data-i="navSandbox">Sandbox</a>
         <a href="#install" data-i="navInstall">Integrations</a>
-        <a href="https://github.com/tongmd/canon" target="_blank" rel="noopener">GitHub</a>
+        <a href="https://github.com/tongmd/seedmem" target="_blank" rel="noopener">GitHub</a>
       </nav>
       <div class="lang-toggle" aria-label="Language">
         <button type="button" data-lang="en" aria-pressed="true">EN</button>
         <button type="button" data-lang="zh" aria-pressed="false">中文</button>
       </div>
-      <a class="btn btn-primary btn-sm" href="#install" data-i="navCta">Get Canon</a>
+      <a class="btn btn-primary btn-sm" href="#install" data-i="navCta">Get Seedmem</a>
     </div>
   </div>
 </header>
@@ -952,22 +949,22 @@ dialog::backdrop {
     <div class="container">
       <p class="eyebrow" data-i="eyebrow">Personal Memory Infrastructure</p>
       <h1 data-i="heroTitle">Apps hibernate. Agents multiply. Your memory outlives them.</h1>
-      <p class="lead" data-i="heroLead">Leave a reminder for next year inside a mini-app you rarely open, or correct a coding agent once. Canon keeps one domain-aligned ledger across Claude Code, Codex, Antigravity, Cursor, OpenClaw, and personal apps, waking each memory only where it belongs.</p>
+      <p class="lead" data-i="heroLead">Leave a reminder for next year inside a mini-app you rarely open, or correct a coding agent once. Seedmem keeps one domain-aligned ledger across Claude Code, Codex, Antigravity, Cursor, OpenClaw, and personal apps, waking each memory only where it belongs.</p>
 
       <div class="install-hero">
         <div class="install-bar">
-          <code><span class="prompt">$</span>npx -y canon-memory install</code>
+          <code><span class="prompt">$</span>npm install -g seedmem</code>
           <div class="install-actions">
-            <button type="button" class="btn btn-primary btn-sm" data-action="copy-raw" data-id="npx -y canon-memory install" data-i="copyInstall">Copy Command</button>
+            <button type="button" class="btn btn-primary btn-sm" data-action="copy-raw" data-id="npm install -g seedmem" data-i="copyInstall">Copy Command</button>
             <a class="btn btn-secondary btn-sm" href="#sandbox" data-i="trySandbox">Try Browser Sandbox</a>
           </div>
         </div>
         <div class="install-note">
-          <span data-i="installSub">Zero server setup. Harvests your existing CLAUDE.md, AGENTS.md, and Cursor rules in 10 seconds and wires every local agent.</span>
+          <span data-i="installSub">Run seedmem install to start the local hub and connect your agents.</span>
           <span class="install-links">
-            <a href="https://github.com/tongmd/canon" target="_blank" rel="noopener">GitHub</a>
-            <a href="https://www.npmjs.com/package/canon-memory" target="_blank" rel="noopener">npm</a>
-            <a href="https://clawhub.ai/skills/canon-memory" target="_blank" rel="noopener">ClawHub</a>
+            <a href="https://github.com/tongmd/seedmem" target="_blank" rel="noopener">GitHub</a>
+            <a href="https://www.npmjs.com/package/seedmem" target="_blank" rel="noopener">npm</a>
+            <a href="https://clawhub.ai/skills/seedmem" target="_blank" rel="noopener">ClawHub</a>
           </span>
         </div>
       </div>
@@ -984,7 +981,7 @@ dialog::backdrop {
     <div class="container section-divider">
       <div class="section-head">
         <h2 data-i="moatTitle">Built for fifty ephemeral apps and three-year horizons.</h2>
-        <p data-i="moatLead">Flat vector memories rot as preferences change and leak noise across tools. Canon treats personal memory as a permissioned, auditable state ledger.</p>
+        <p data-i="moatLead">Flat vector memories rot as preferences change and leak noise across tools. Seedmem treats personal memory as a permissioned, auditable state ledger.</p>
       </div>
       <div class="tile-grid" id="moat-tiles"></div>
     </div>
@@ -994,7 +991,7 @@ dialog::backdrop {
     <div class="container section-divider">
       <div class="section-head">
         <h2 id="ws-heading" data-i="sandboxTitle">Interactive Sandbox &amp; Workspace</h2>
-        <p id="ws-subheading" data-i="sandboxLead">Create preferences or +1 year time capsules locally in your browser, preview what each agent recalls, revert conflicting merges, or connect a running local Canon server.</p>
+        <p id="ws-subheading" data-i="sandboxLead">Create preferences or +1 year time capsules locally in your browser, preview what each agent recalls, revert conflicting merges, or connect a running local Seedmem server.</p>
       </div>
       <div class="workspace-shell">
         <div class="ws-topbar">
@@ -1034,18 +1031,17 @@ dialog::backdrop {
 <footer class="site-footer">
   <div class="container footer-inner">
     <div>
-      <span class="footer-brand">Wutongshan LLC</span>
-      <span data-i="footerCopy">Canon Open-Source Personal Memory Infrastructure, operated by Wutongshan LLC. Released under the MIT License. Copyright &copy; 2026 Wutongshan LLC.</span>
+      <span class="footer-brand">Seedmem</span>
+      <span data-i="footerCopy">Seedmem personal memory infrastructure</span>
     </div>
     <div class="footer-links">
-      <a href="https://github.com/tongmd/canon" target="_blank" rel="noopener">GitHub</a>
-      <a href="https://www.npmjs.com/package/canon-memory" target="_blank" rel="noopener">npm</a>
-      <a href="https://clawhub.ai/skills/canon-memory" target="_blank" rel="noopener">ClawHub</a>
-      <a href="https://github.com/tongmd/canon/releases/latest" target="_blank" rel="noopener" data-i="releases">Releases</a>
-      <a href="https://llc.ulemii.com/">Wutongshan LLC</a>
-      <a href="https://llc.ulemii.com/privacy/" data-i="fPrivacy">Privacy Policy</a>
-      <a href="https://llc.ulemii.com/terms/" data-i="fTerms">Terms of Service</a>
-      <a href="https://llc.ulemii.com/support/" data-i="fSupport">Support</a>
+      <a href="https://github.com/tongmd/seedmem" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://www.npmjs.com/package/seedmem" target="_blank" rel="noopener">npm</a>
+      <a href="https://clawhub.ai/skills/seedmem" target="_blank" rel="noopener">ClawHub</a>
+      <a href="https://github.com/tongmd/seedmem/releases/latest" target="_blank" rel="noopener" data-i="releases">Releases</a>
+      <a href="https://wyndlab.com/">Wyndlab</a>
+      <a href="https://api.seedmem.com">API</a>
+      <a href="https://github.com/tongmd/seedmem/blob/main/LICENSE">License</a>
     </div>
   </div>
 </footer>
@@ -1094,7 +1090,7 @@ dialog::backdrop {
     </div>
     <div class="dialog-actions">
       <button type="button" class="btn btn-secondary btn-sm" data-action="close" data-id="rule-dialog" data-i="cancel">Cancel</button>
-      <button type="submit" class="btn btn-primary btn-sm" data-i="save">Save to Canon</button>
+      <button type="submit" class="btn btn-primary btn-sm" data-i="save">Save to Seedmem</button>
     </div>
   </form>
 </dialog>
@@ -1102,12 +1098,12 @@ dialog::backdrop {
 <dialog id="connection-dialog">
   <form id="connection-form">
     <div class="dialog-head">
-      <h2 data-i="connTitle">Connect Local Canon Server</h2>
+      <h2 data-i="connTitle">Connect Local Seedmem Server</h2>
       <button type="button" class="text-btn" data-action="close" data-id="connection-dialog" data-i="close">Close</button>
     </div>
     <div class="fields">
       <label><span data-i="fOwner">Owner Namespace</span><input name="owner" maxlength="200" placeholder="default"></label>
-      <label><span data-i="fToken">Bearer Token (~/.canon/token)</span><input name="token" type="password" autocomplete="off"></label>
+      <label><span data-i="fToken">Bearer Token (~/.seedmem/token)</span><input name="token" type="password" autocomplete="off"></label>
     </div>
     <div class="dialog-actions">
       <button type="button" class="btn btn-secondary btn-sm" data-action="close" data-id="connection-dialog" data-i="cancel">Cancel</button>
@@ -1127,28 +1123,28 @@ const uid = () => globalThis.crypto?.randomUUID?.() ?? (Date.now().toString(36) 
 
 const I18N = {
   en: {
-    navRelay: "How It Works", navMoat: "Architecture", navSandbox: "Sandbox", navInstall: "Integrations", navCta: "Get Canon",
+    navRelay: "How It Works", navMoat: "Architecture", navSandbox: "Sandbox", navInstall: "Integrations", navCta: "Get Seedmem",
     eyebrow: "Personal Memory Infrastructure",
     heroTitle: "Apps hibernate. Agents multiply. Your memory outlives them.",
-    heroLead: "Leave a reminder for next year inside a mini-app you rarely open, or correct a coding agent once. Canon keeps one domain-aligned ledger across Claude Code, Codex, Antigravity, Cursor, OpenClaw, and personal apps, waking each memory only where it belongs.",
+    heroLead: "Leave a reminder for next year inside a mini-app you rarely open, or correct a coding agent once. Seedmem keeps one domain-aligned ledger across Claude Code, Codex, Antigravity, Cursor, OpenClaw, and personal apps, waking each memory only where it belongs.",
     copyInstall: "Copy Command", trySandbox: "Try Browser Sandbox",
-    installSub: "Zero server setup. Harvests your existing CLAUDE.md, AGENTS.md, and Cursor rules in 10 seconds and wires every local agent.",
+    installSub: "Run seedmem install to start the local hub and connect your agents.",
     stageTabs: [
       ["capsule", "1. One-Year Time Capsule"],
       ["firewall", "2. Domain Manifest Firewall"],
-      ["harvest", "3. Day-1 Cold-Start Harvest"]
+      ["setup", "3. Local setup"]
     ],
     moatTitle: "Built for fifty ephemeral apps and three-year horizons.",
-    moatLead: "Flat vector memories rot as preferences change and leak noise across tools. Canon treats personal memory as a permissioned, auditable state ledger.",
+    moatLead: "Flat vector memories rot as preferences change and leak noise across tools. Seedmem treats personal memory as a permissioned, auditable state ledger.",
     moats: [
-      ["Day-1 Payoff", "10-Second Local Rule Harvest", "Nobody installs an empty database for next year's payoff. On first run, Canon scans your scattered CLAUDE.md, AGENTS.md, and Cursor rules, filters secrets, deduplicates habits, and syncs every local agent immediately."],
-      ["Cross-App Relay", "Prospective Time Capsules", "Save a future reminder inside a throwaway travel or health mini-app and close it for eleven months. When the window matures, Canon surfaces it at the top of whichever aligned assistant you actively use that day."],
-      ["Zero Context Pollution", "Manifest Domain Firewall", "Every client handshakes read and write boundaries across 10 canonical domains. Coding agents receive architecture and UI rules; personal assistants receive errands; benchmark fixtures never leak anywhere."],
-      ["Durable Truth", "Single-Writer Ledger & Revert", "Vector RAG serves last year's outdated preference alongside yesterday's correction. Canon merges duplicates in atomic SQLite WAL batches, flags contradictions explicitly, and reverts any commit like Git."]
+      ["Local setup", "One hub for your agents", "Seedmem starts a local server, backs up the configuration files it changes, and connects your selected agents through MCP."],
+      ["Cross-App Relay", "Prospective Time Capsules", "Save a future reminder inside a throwaway travel or health mini-app and close it for eleven months. When the window matures, Seedmem surfaces it at the top of whichever aligned assistant you actively use that day."],
+      ["Zero Context Pollution", "Manifest Domain Firewall", "Every client handshakes read and write boundaries across 10 standard domains. Coding agents receive architecture and UI rules; personal assistants receive errands; benchmark fixtures never leak anywhere."],
+      ["Durable Truth", "Single-Writer Ledger & Revert", "Vector RAG serves last year's outdated preference alongside yesterday's correction. Seedmem merges duplicates in atomic SQLite WAL batches, flags contradictions explicitly, and reverts any commit like Git."]
     ],
     sandboxTitle: "Interactive Sandbox & Workspace",
-    sandboxLead: "Create preferences or +1 year time capsules locally in your browser, preview what each agent recalls, revert conflicting merges, or connect a running local Canon server.",
-    liveTitle: "Canon Live Workspace",
+    sandboxLead: "Create preferences or +1 year time capsules locally in your browser, preview what each agent recalls, revert conflicting merges, or connect a running local Seedmem server.",
+    liveTitle: "Seedmem Live Workspace",
     liveLead: "Connected directly to your local Rust single-writer engine.",
     modeDemo: "Browser Sandbox (Zero Account Data)", modeLive: "Live Local Engine", modeAuth: "Token Required",
     newMemory: "New Memory", connectBtn: "Connection",
@@ -1157,7 +1153,7 @@ const I18N = {
     searchPh: "Filter memories by text, domain, or source agent...",
     viewLabel: "Preview Recall As:",
     views: [["all", "All Domains"], ["coding", "Claude / Codex"], ["assistant", "OpenClaw Assistant"], ["app", "Personal UI App"]],
-    recalledHead: "Live canon_recall Output",
+    recalledHead: "Live seedmem_recall Output",
     recalledHint: "Exact domain-filtered Markdown injected into the selected client.",
     noRecall: "No rules match this client's domain manifest at the current clock.",
     edit: "Edit", del: "Delete", revert: "Revert Commit", reverted: "Reverted", conflict: "Conflict Detected", merged: "Merged", duplicate: "Idempotent Retry",
@@ -1168,38 +1164,37 @@ const I18N = {
     distLead: "Start locally with a single npx command, add the universal skill, or embed the TypeScript client inside your own applications.",
     specTitle: "Engineering Ledger",
     specLead: "Measured with 64 concurrent writers and 64 concurrent domain-filtered readers against WAL-backed SQLite on Apple Silicon.",
-    footerCopy: "Canon Open-Source Personal Memory Infrastructure, operated by Wutongshan LLC. Released under the MIT License. Copyright © 2026 Wutongshan LLC.",
-    fPrivacy: "Privacy Policy", fTerms: "Terms of Service", fSupport: "Support",
-    releases: "Releases", close: "Close", cancel: "Cancel", save: "Save to Canon", connect: "Connect",
+    footerCopy: "Seedmem personal memory infrastructure",
+    releases: "Releases", close: "Close", cancel: "Cancel", save: "Save to Seedmem", connect: "Connect",
     fText: "Preference or Future Reminder", fScope: "Scope", fDomain: "Domain", fCondition: "When It Applies (Optional)", fRemind: "Wake / Remind At (Time Capsule)",
     optImmediate: "Active immediately (standing rule)", opt1Year: "In 1 year (+365d time capsule)", opt30Days: "In 30 days (+30d)",
-    connTitle: "Connect Local Canon Server", fOwner: "Owner Namespace", fToken: "Bearer Token (~/.canon/token)",
-    copied: "Copied to clipboard", saved: "Saved to Canon ledger", deleted: "Memory deactivated", revertDone: "Compensating revert commit written",
+    connTitle: "Connect Local Seedmem Server", fOwner: "Owner Namespace", fToken: "Bearer Token (~/.seedmem/token)",
+    copied: "Copied to clipboard", saved: "Saved to Seedmem ledger", deleted: "Memory deactivated", revertDone: "Compensating revert commit written",
     copyShort: "Copy"
   },
   zh: {
     navRelay: "核心机制", navMoat: "架构壁垒", navSandbox: "互动沙盒", navInstall: "生态接入", navCta: "一键安装",
     eyebrow: "跨智能体个人记忆底座",
     heroTitle: "应用会闲置，智能体在更替，但你的记忆比它们活得更久。",
-    heroLead: "在一年只开一次的小应用里留下一句明年提醒，或向任意编程智能体交代一次规矩。Canon 在 Claude Code、Codex、Antigravity、Cursor、OpenClaw 与个人应用之间维护唯一正本，按职责分域隔离、到期跨端唤醒。",
+    heroLead: "在一年只开一次的小应用里留下一句明年提醒，或向任意编程智能体交代一次规矩。Seedmem 在 Claude Code、Codex、Antigravity、Cursor、OpenClaw 与个人应用之间维护唯一正本，按职责分域隔离、到期跨端唤醒。",
     copyInstall: "复制安装命令", trySandbox: "体验浏览器沙盒",
-    installSub: "零服务端配置：10 秒自动提炼本机散落的 CLAUDE.md、AGENTS.md 与 Cursor 规则，一键接通所有本地智能体。",
+    installSub: "运行 seedmem install 启动本地服务并连接智能体。",
     stageTabs: [
       ["capsule", "1. 一年后跨端接力唤醒"],
       ["firewall", "2. 客户端分域防火墙"],
-      ["harvest", "3. 装完十秒冷启动收割"]
+      ["setup", "3. 本地安装"]
     ],
     moatTitle: "为五十个随用随弃的小应用与跨年周期而建。",
-    moatLead: "扁平向量记忆库用久了必然串味腐烂。Canon 把个人记忆做成带权限契约、可审计、可像 Git 一样回滚的唯一状态正本。",
+    moatLead: "扁平向量记忆库用久了必然串味腐烂。Seedmem 把个人记忆做成带权限契约、可审计、可像 Git 一样回滚的唯一状态正本。",
     moats: [
-      ["第 10 秒即回本", "本机散落规则冷启动收割", "没人愿意为了半年后的收益去装一个空数据库。首次执行安装时，Canon 自动扫描本机现有的 CLAUDE.md、AGENTS.md 与 Cursor 规则，剔除密钥、合并去重，让新装的 Agent 第一秒就懂你。"],
-      ["跨生命周期接力", "前瞻时间胶囊（Time Capsule）", "在低频出行或体检小工具里留下一句一年后的提醒，随后小工具即可休眠。到期当天，Canon 自动通过你当下真正活跃的个人助手置顶唤醒该约定。"],
+      ["本地安装", "多个智能体共用一个记忆库", "Seedmem 启动本地服务，备份需要修改的配置文件，并通过 MCP 接入所选智能体。"],
+      ["跨生命周期接力", "前瞻时间胶囊（Time Capsule）", "在低频出行或体检小工具里留下一句一年后的提醒，随后小工具即可休眠。到期当天，Seedmem 自动通过你当下真正活跃的个人助手置顶唤醒该约定。"],
       ["拒绝上下文串味", "客户端清单分域防火墙", "每个客户端握手声明读写边界（10 大标准域）。写代码的 Agent 只拿架构与 UI 规范，生活助手只接日常托付，跑评测的合成数据永远漏不进真实工作区。"],
-      ["跨年不腐烂", "单写者正本账本与一键回滚", "向量检索会把去年的旧习惯和昨天的纠正同时塞给模型。Canon 通过 Rust SQLite WAL 批量组提交去重合并、显式标出前后矛盾，任何提交均可一键 Revert。"]
+      ["跨年不腐烂", "单写者正本账本与一键回滚", "向量检索会把去年的旧习惯和昨天的纠正同时塞给模型。Seedmem 通过 Rust SQLite WAL 批量组提交去重合并、显式标出前后矛盾，任何提交均可一键 Revert。"]
     ],
     sandboxTitle: "互动沙盒与实时工作台",
-    sandboxLead: "无需账号即可在浏览器内新建偏好或 +1 年时间胶囊，切换不同智能体视角实时预览召回结果、回滚冲突提交，也可直连本地 Canon 引擎。",
-    liveTitle: "Canon 本地实时工作区",
+    sandboxLead: "无需账号即可在浏览器内新建偏好或 +1 年时间胶囊，切换不同智能体视角实时预览召回结果、回滚冲突提交，也可直连本地 Seedmem 引擎。",
+    liveTitle: "Seedmem 本地实时工作区",
     liveLead: "已直连本机运行的 Rust 单写者权威引擎。",
     modeDemo: "浏览器本地沙盒（零账户数据）", modeLive: "实时本地引擎", modeAuth: "需要令牌授权",
     newMemory: "新建记忆", connectBtn: "连接设置",
@@ -1208,7 +1203,7 @@ const I18N = {
     searchPh: "搜索记忆内容、分域或写入智能体...",
     viewLabel: "切换客户端召回视角：",
     views: [["all", "全部域"], ["coding", "Claude / Codex"], ["assistant", "OpenClaw 个人助手"], ["app", "个人小应用 UI"]],
-    recalledHead: "实时 canon_recall 注入结果",
+    recalledHead: "实时 seedmem_recall 注入结果",
     recalledHint: "当前客户端在当前时钟下实际收到的分域对齐上下文。",
     noRecall: "当前时钟下没有符合该客户端分域契约的记忆。",
     edit: "编辑", del: "删除", revert: "回滚此提交", reverted: "已回滚", conflict: "检测到潜在冲突", merged: "已合并", duplicate: "幂等去重",
@@ -1216,16 +1211,15 @@ const I18N = {
     settled: "已完成请求", throughput: "写入吞吐 / 秒", largestBatch: "单事务最大组提交", latency: "p95 延迟",
     exportMd: "导出 Markdown", exportJson: "导出 JSON",
     distTitle: "一行命令接入全生态",
-    distLead: "无需编译 Rust，一条 npx 命令即可自动启动本地守护、导入散落规则并配置全部主流智能体。",
+    distLead: "无需编译 Rust，一条 npx 命令即可自动启动本地守护并配置全部主流智能体。",
     specTitle: "工程与性能账本",
     specLead: "基于 Apple Silicon 实测：64 并发写者与 64 并发分域读者对 SQLite WAL 持续压测。",
-    footerCopy: "Canon 开源跨智能体个人记忆底座，由 Wutongshan LLC 运营，基于 MIT 许可证发布。Copyright © 2026 Wutongshan LLC.",
-    fPrivacy: "隐私政策", fTerms: "服务条款", fSupport: "客户支持",
-    releases: "预编译发行版", close: "关闭", cancel: "取消", save: "存入 Canon", connect: "连接",
+    footerCopy: "Seedmem 个人记忆基础设施",
+    releases: "预编译发行版", close: "关闭", cancel: "取消", save: "存入 Seedmem", connect: "连接",
     fText: "长期偏好或远期提醒内容", fScope: "作用域 (Scope)", fDomain: "所属分域 (Domain)", fCondition: "触发场景（可选）", fRemind: "唤醒时间（时间胶囊）",
     optImmediate: "立即生效（常驻偏好规则）", opt1Year: "1 年后到期唤醒 (+365d 时间胶囊)", opt30Days: "30 天后到期唤醒 (+30d)",
-    connTitle: "连接本地 Canon 服务端", fOwner: "所有者命名空间", fToken: "Bearer 令牌 (~/.canon/token)",
-    copied: "已复制到剪贴板", saved: "已写入 Canon 账本", deleted: "该记忆已停用", revertDone: "已写入补偿回滚提交",
+    connTitle: "连接本地 Seedmem 服务端", fOwner: "所有者命名空间", fToken: "Bearer 令牌 (~/.seedmem/token)",
+    copied: "已复制到剪贴板", saved: "已写入 Seedmem 账本", deleted: "该记忆已停用", revertDone: "已写入补偿回滚提交",
     copyShort: "复制"
   }
 };
@@ -1233,39 +1227,39 @@ const I18N = {
 const CHANNELS = [
   {
     name: "npm Zero-Config Installer & MCP",
-    descEn: "Starts local background hub, harvests existing rules, and wires Claude, Codex, Cursor, Antigravity, and OpenClaw.",
-    descZh: "自动拉起本地守护、收割现有散落规则，并一键接通 Claude、Codex、Cursor、Antigravity 与 OpenClaw。",
-    cmd: "npx -y canon-memory install"
+    descEn: "Starts local background hub, and connects Claude, Codex, Cursor, Antigravity, and OpenClaw.",
+    descZh: "自动拉起本地守护，并一键接通 Claude、Codex、Cursor、Antigravity 与 OpenClaw。",
+    cmd: "npx -y seedmem install"
   },
   {
     name: "Prospective Time-Capsule CLI",
     descEn: "Schedule a reminder from any script or dormant app to wake across aligned assistants when due.",
     descZh: "从任意脚本或低频小应用写入远期提醒，到期自动在活跃个人助手中置顶唤醒。",
-    cmd: 'npx -y canon-memory ingest --domains personal-life --remind-at +365d "Renew passport before winter trip"'
+    cmd: 'npx -y seedmem ingest --domains personal-life --remind-at +365d "Renew passport before winter trip"'
   },
   {
     name: "Agent Skills CLI",
-    descEn: "Install the universal canon-memory SKILL.md across supported coding agents.",
-    descZh: "通过 Agent Skills CLI 安装通用 canon-memory 技能文件。",
-    cmd: "npx skills add tongmd/canon"
+    descEn: "Install the universal seedmem SKILL.md across supported coding agents.",
+    descZh: "通过 Agent Skills CLI 安装通用 seedmem 技能文件。",
+    cmd: "npx skills add tongmd/seedmem"
   },
   {
     name: "ClawHub (OpenClaw)",
-    descEn: "Official canon-memory skill for OpenClaw personal assistants.",
+    descEn: "Official seedmem skill for OpenClaw personal assistants.",
     descZh: "面向 OpenClaw 个人助手的官方 ClawHub 技能包。",
-    cmd: "clawhub install canon-memory"
+    cmd: "clawhub install seedmem"
   },
   {
     name: "Claude Code Plugin Marketplace",
     descEn: "Native marketplace plugin and MCP configuration for Claude Code.",
     descZh: "通过 Claude Code 插件市场直接安装原生插件与 MCP 服务。",
-    cmd: "/plugin marketplace add tongmd/canon"
+    cmd: "/plugin marketplace add tongmd/seedmem"
   },
   {
     name: "TypeScript / ESM SDK",
     descEn: "Embed domain-aligned handshakes, recall, and time capsules inside personal apps.",
     descZh: "在自建 Web 或桌面应用中嵌入分域握手、无锁召回与时间胶囊写入。",
-    cmd: "npm install canon-memory"
+    cmd: "npm install seedmem"
   }
 ];
 
@@ -1273,8 +1267,8 @@ const SPECS = [
   ["Storage & Concurrency", "存储与并发架构", "Single-writer SQLite WAL group commits (up to 256 events/tx) paired with lock-free ArcSwap reader snapshots", "Rust 单写者 SQLite WAL 批量组提交（最高 256 事件/事务）与 ArcSwap 无锁多读者快照"],
   ["Read Throughput", "无锁读取吞吐", "405,547 recalls/sec (6 µs median, 34 µs p99)", "405,547 次召回/秒（中位延迟 6 µs，p99 延迟 34 µs）"],
   ["Durable Write Throughput", "持久化写入吞吐", "12,711 durable events/sec with 0 lost writes and 0 lock storms", "12,711 事件/秒，0 丢写，0 乐观锁风暴"],
-  ["Domain Isolation", "分域契约隔离", "10 canonical domains (all, ui-taste, personal-apps, personal-life, communication, writing, coding, ops, research, benchmark)", "10 大标准记忆域握手过滤，实测 0 跨领域泄漏"],
-  ["Protocols", "标准协议接口", "REST (/v1/handshake, /v1/memory, /v1/events, /v1/revert) and dual Stdio + Streamable HTTP MCP", "REST JSON 接口与双模 Stdio / Streamable HTTP MCP"]
+  ["Domain Isolation", "分域契约隔离", "10 standard domains (all, ui-taste, personal-apps, personal-life, communication, writing, coding, ops, research, benchmark)", "10 大标准记忆域握手过滤，实测 0 跨领域泄漏"],
+  ["Protocols", "接口", "JSON REST API, stdio and Streamable HTTP MCP", "REST JSON 接口、标准输入输出与流式 HTTP MCP"]
 ];
 
 const VIEW_DOMAINS = {
@@ -1290,13 +1284,13 @@ function storage(k, v) {
 }
 
 const urlLang = new URLSearchParams(location.search).get("lang");
-let lang = (urlLang === "zh" || (!urlLang && storage("canon-lang") === "zh")) ? "zh" : "en";
+let lang = (urlLang === "zh" || (!urlLang && storage("seedmem-lang") === "zh")) ? "zh" : "en";
 const t = (k) => I18N[lang][k] ?? k;
 
 const state = {
   mode: "demo",
-  owner: storage("canon-owner") || "",
-  token: storage("canon-token") || "",
+  owner: storage("seedmem-owner") || "",
+  token: storage("seedmem-token") || "",
   defaultOwner: "default",
   revision: 0,
   rules: [],
@@ -1342,12 +1336,12 @@ class DemoStore {
           remind_at: oneYearIso
         },
         {
-          agent_id: "canon-harvest",
+          agent_id: "seedmem-demo",
           scope: "global",
           domains: ["ui-taste", "personal-apps"],
           rule_id: "ui.borderless",
           text: "Use borderless #f5f5f7 soft tiles on a crisp #ffffff canvas without 1px card cages.",
-          condition: "Harvested from CLAUDE.md"
+          condition: "When designing product pages"
         }
       ],
       [
@@ -1515,7 +1509,7 @@ class DemoStore {
       before: this.rules.get(rid) || null,
       after: c.before_json[idx] ? { ...c.before_json[idx], revision: this.revision + 1 } : null
     }));
-    return this.commit([{ agent_id: "canon-revert", kind: "revert", idempotency_key: uid() }], new Date().toISOString(), inv, commit_id)[0];
+    return this.commit([{ agent_id: "seedmem-revert", kind: "revert", idempotency_key: uid() }], new Date().toISOString(), inv, commit_id)[0];
   }
 }
 
@@ -1544,7 +1538,7 @@ async function detectLiveServer() {
   if (!/^https?:$/.test(location.protocol)) return;
   try {
     const r = await fetch("/health", { cache: "no-store", signal: AbortSignal.timeout(1600) });
-    if (r.ok && (await r.json().catch(() => null))?.service === "canon") {
+    if (r.ok && (await r.json().catch(() => null))?.service === "seedmem") {
       state.mode = "live";
       await refresh();
     }
@@ -1611,21 +1605,21 @@ function renderStage() {
     const step = state.capsuleStep;
     const leftCopy = {
       day1: lang === "zh"
-        ? ["出行清单小应用托付远期约定", "你在一年才打开一次的出行小应用里顺手记下「明年冬令营截稿半年前提醒我换护照」。小应用写入 Canon（带 remind_at: +365d）后即可彻底关闭。"]
-        : ["A throwaway mini-app entrusts a 1-year reminder", "Inside a Trip Packing mini-app you open once a year, you leave a note: 'Renew passport 6 months before winter conference.' Canon stores it with remind_at: +365d, and the mini-app goes dormant."],
+        ? ["出行清单小应用托付远期约定", "你在一年才打开一次的出行小应用里顺手记下「明年冬令营截稿半年前提醒我换护照」。小应用写入 Seedmem（带 remind_at: +365d）后即可彻底关闭。"]
+        : ["A throwaway mini-app entrusts a 1-year reminder", "Inside a Trip Packing mini-app you open once a year, you leave a note: 'Renew passport 6 months before winter conference.' Seedmem stores it with remind_at: +365d, and the mini-app goes dormant."],
       month6: lang === "zh"
-        ? ["潜伏期零 Prompt 噪音，主动搜仍可查", "在随后的 11 个月里，无论是写代码的 Codex 还是日常聊天的 OpenClaw，常规召回都不会被未到期的远期提醒干扰；但若你主动问起「护照」，Canon 仍能精确检出。"]
+        ? ["潜伏期零 Prompt 噪音，主动搜仍可查", "在随后的 11 个月里，无论是写代码的 Codex 还是日常聊天的 OpenClaw，常规召回都不会被未到期的远期提醒干扰；但若你主动问起「护照」，Seedmem 仍能精确检出。"]
         : ["Zero prompt clutter for 364 days", "During the next 11 months, future time capsules stay silent during ordinary turns so your daily prompts stay lean—yet remain searchable whenever you explicitly ask about 'passport'."],
       year1: lang === "zh"
-        ? ["到期当天，借由活跃入口自动兑现", "1 年后时间窗到达，那个旧小应用依然没被打开过。但你每天在用的 OpenClaw 个人助手一早握手召回时，Canon 自动在上下文最顶部注入 [due] 到期提醒，而编程 Agent 依然严守分域隔离。"]
-        : ["Delivered through whichever assistant you use today", "One year later, the original mini-app is still untouched. The moment your daily OpenClaw assistant recalls context that morning, Canon injects the [due] time capsule at the very top—while keeping coding agents untouched."]
+        ? ["到期当天，借由活跃入口自动兑现", "1 年后时间窗到达，那个旧小应用依然没被打开过。但你每天在用的 OpenClaw 个人助手一早握手召回时，Seedmem 自动在上下文最顶部注入 [due] 到期提醒，而编程 Agent 依然严守分域隔离。"]
+        : ["Delivered through whichever assistant you use today", "One year later, the original mini-app is still untouched. The moment your daily OpenClaw assistant recalls context that morning, Seedmem injects the [due] time capsule at the very top—while keeping coding agents untouched."]
     }[step];
 
     const preview = step === "day1"
-      ? `POST /v1/events\n{\n  "agent_id": "trip-packing-miniapp",\n  "scope": "life",\n  "domains": ["personal-life"],\n  "remind_at": "2027-12-21T09:00:00Z",\n  "text": "Renew passport 6 months before winter conference."\n}`
+      ? `seedmem_ingest\n{\n  "agent_id": "trip-packing-miniapp",\n  "scope": "life",\n  "domains": ["personal-life"],\n  "remind_at": "2027-12-21T09:00:00Z",\n  "text": "Renew passport 6 months before winter conference."\n}`
       : step === "month6"
-        ? `// canon_recall(client_id="openclaw", query="today's agenda")\n- [life] Prefer morning high-speed trains under four hours.\n(0 premature reminders injected)\n\n// canon_recall(client_id="openclaw", query="passport")\n- [scheduled 2027-12-21, life] Renew passport 6 months before winter conference.`
-        : `// canon_recall(client_id="openclaw", query="good morning")\n- [due 2027-12-21, life] Renew passport 6 months before winter conference.\n- [life] Prefer morning high-speed trains under four hours.\n\n// canon_recall(client_id="ulemi-ui", domains=["ui-taste"])\n(0 personal-life leaks)`;
+        ? `// seedmem_recall(client_id="openclaw", query="today's agenda")\n- [life] Prefer morning high-speed trains under four hours.\n(0 premature reminders injected)\n\n// seedmem_recall(client_id="openclaw", query="passport")\n- [scheduled 2027-12-21, life] Renew passport 6 months before winter conference.`
+        : `// seedmem_recall(client_id="openclaw", query="good morning")\n- [due 2027-12-21, life] Renew passport 6 months before winter conference.\n- [life] Prefer morning high-speed trains under four hours.\n\n// seedmem_recall(client_id="ulemi-ui", domains=["ui-taste"])\n(0 personal-life leaks)`;
 
     bodyHtml = `
       <div class="sub-pills">${steps.map(([id, label]) =>
@@ -1687,7 +1681,7 @@ function renderStage() {
           </div>
         </div>
         <div class="stage-card">
-          <div><h3>${e(activeClient[1])} — canon_recall</h3><p>${lang === "zh" ? "订阅域：" : "Subscribed domains: "}${e(activeClient[2].join(", "))}</p></div>
+          <div><h3>${e(activeClient[1])} — seedmem_recall</h3><p>${lang === "zh" ? "订阅域：" : "Subscribed domains: "}${e(activeClient[2].join(", "))}</p></div>
           <pre class="code-preview">${e(lines)}</pre>
         </div>
       </div>`;
@@ -1696,29 +1690,23 @@ function renderStage() {
       <div class="stage-grid">
         <div class="stage-card">
           <div>
-            <h3>${lang === "zh" ? "装完第 10 秒即拥有完整记忆资产" : "From Scattered Markdown to One Canon in 10 Seconds"}</h3>
-            <p>${lang === "zh" ? "执行 npx -y canon-memory install 时，安装器在本地扫描已有规则文件，自动跳过 API 密钥、合并重复项并按领域归类。" : "Running npx -y canon-memory install scans your existing local instruction files, strips secrets, deduplicates rules, and classifies domains automatically."}</p>
+            <h3>${lang === "zh" ? "接入本地智能体" : "Connect your local agents"}</h3>
+            <p>${lang === "zh" ? "安装器会先备份需要修改的文件，再配置所选智能体。" : "The installer backs up the files it changes before connecting your selected agents."}</p>
           </div>
           <div class="flow-list">
-            <div class="flow-item"><div class="flow-item-top"><span>~/.claude/CLAUDE.md + .cursorrules</span><span class="status-ok">${lang === "zh" ? "提炼 14 条有效偏好" : "14 preferences harvested"}</span></div><strong>ui-taste (5), coding (6), writing (3)</strong></div>
-            <div class="flow-item"><div class="flow-item-top"><span>Secret &amp; Token Guard</span><span class="status-due">${lang === "zh" ? "自动拦截密钥字段" : "API keys excluded"}</span></div><strong>sk-*, ghp_*, Bearer tokens never leave local files</strong></div>
+            <div class="flow-item"><strong>~/.seedmem/seedmem.db</strong></div>
+            <div class="flow-item"><strong>~/.seedmem/backups/</strong></div>
             <div class="flow-item"><div class="flow-item-top"><span>7 Local Agent Configs</span><span class="status-ok">${lang === "zh" ? "无损备份并接通" : "Wired with backup"}</span></div><strong>Claude Code, Codex, Cursor, Antigravity, OpenClaw, OpenCode, Qwen</strong></div>
           </div>
         </div>
         <div class="stage-card">
           <div><h3>${lang === "zh" ? "首次安装实况输出" : "First-Run Installer Output"}</h3></div>
-          <pre class="code-preview">$ npx -y canon-memory install
+          <pre class="code-preview">$ npm install -g seedmem
+$ seedmem install
 
 {
   "daemon": { "status": "started", "url": "http://127.0.0.1:19510" },
-  "targets": ["openclaw", "claude", "codex", "antigravity", "cursor", "opencode", "qwen"],
-  "harvest": {
-    "scanned_files": ["~/.claude/CLAUDE.md", "project/AGENTS.md"],
-    "discovered": 14,
-    "merged": 14,
-    "conflicts": 1,
-    "domains": { "ui-taste": 5, "coding": 6, "writing": 3 }
-  }
+  "targets": ["openclaw", "claude", "codex", "antigravity", "cursor", "opencode", "qwen"]
 }</pre>
         </div>
       </div>`;
@@ -1790,7 +1778,7 @@ function renderWsRules() {
     return [r.text, r.condition, r.scope, r.agent_id, ...(effectiveDomains(r))].some((v) => String(v || "").toLowerCase().includes(q));
   });
 
-  // Compute simulated canon_recall context for selected client & clock
+  // Compute simulated seedmem_recall context for selected client & clock
   const dueRules = [];
   const standingRules = [];
   for (const r of state.rules) {
@@ -1974,11 +1962,11 @@ async function fireLab() {
   const started = performance.now();
 
   await Promise.all(lab.slots.map(async (_, i) => {
-    const canonIdx = i >= 28 ? i - 26 : i;
-    const concise = canonIdx % 2 === 0;
+    const seedmemIdx = i >= 28 ? i - 26 : i;
+    const concise = seedmemIdx % 2 === 0;
     const payload = {
-      idempotency_key: `lab/${runId}/${canonIdx}`,
-      agent_id: `agent-${String(canonIdx + 1).padStart(2, "0")}`,
+      idempotency_key: `lab/${runId}/${seedmemIdx}`,
+      agent_id: `agent-${String(seedmemIdx + 1).padStart(2, "0")}`,
       scope: "writing",
       domains: ["writing"],
       rule_id: concise ? "lab.concise" : "lab.detailed",
@@ -2031,7 +2019,7 @@ async function exportSnapshot(fmt) {
   if (state.mode === "demo") {
     content = fmt === "json"
       ? JSON.stringify({ revision: state.revision, rules: state.rules, commits: state.commits }, null, 2)
-      : `# Canon Memory Snapshot (Revision ${state.revision})\n\n` + state.rules.map((r) => `- [${r.scope}] ${r.text}`).join("\n") + "\n";
+      : `# Seedmem Memory Snapshot (Revision ${state.revision})\n\n` + state.rules.map((r) => `- [${r.scope}] ${r.text}`).join("\n") + "\n";
   } else {
     content = await api(`/v1/export?format=${fmt}`, { download: true });
   }
@@ -2039,7 +2027,7 @@ async function exportSnapshot(fmt) {
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
-  a.download = `canon.${fmt === "json" ? "json" : "md"}`;
+  a.download = `seedmem.${fmt === "json" ? "json" : "md"}`;
   a.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
@@ -2049,7 +2037,7 @@ document.addEventListener("click", async (ev) => {
   if (!btn) return;
   if (btn.dataset.lang) {
     lang = btn.dataset.lang;
-    storage("canon-lang", lang);
+    storage("seedmem-lang", lang);
     render();
     return;
   }
@@ -2133,8 +2121,8 @@ $("connection-form").addEventListener("submit", async (ev) => {
   const fd = new FormData(ev.currentTarget);
   state.owner = String(fd.get("owner") || "").trim();
   state.token = String(fd.get("token") || "").trim();
-  storage("canon-owner", state.owner);
-  storage("canon-token", state.token);
+  storage("seedmem-owner", state.owner);
+  storage("seedmem-token", state.token);
   $("connection-dialog").close();
   await refresh();
 });

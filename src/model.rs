@@ -17,6 +17,105 @@ pub enum Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
+const PASSWORD_KEYS: &[&str] = &[
+    "密码",
+    "密碼",
+    "口令",
+    "password",
+    "passwd",
+    "passphrase",
+    "pwd",
+];
+
+/// Guard ordinary memory paths against explicit password assignments and save
+/// commands. This is a syntax check, not a classifier for arbitrary secrets.
+pub fn contains_password(text: &str) -> bool {
+    text.match_indices(['密', '口', 'p', 'P', '/'])
+        .any(|(i, _)| {
+            let (prefix, rest) = text.split_at(i);
+            if let Some(args) = rest.strip_prefix("/seedmem-password") {
+                return args.starts_with(char::is_whitespace) && !args.trim().is_empty();
+            }
+            let Some((key, tail)) = PASSWORD_KEYS.iter().find_map(|key| {
+                let (head, tail) = rest.split_at_checked(key.len())?;
+                head.eq_ignore_ascii_case(key).then_some((head, tail))
+            }) else {
+                return false;
+            };
+            if ["保存", "记住", "記住", "儲存"]
+                .iter()
+                .any(|verb| prefix.ends_with(verb))
+                && tail.starts_with(char::is_whitespace)
+                && !tail.trim().is_empty()
+            {
+                return true;
+            }
+            // Also cover quoted JSON keys and Markdown labels copied into evidence.
+            let value = tail.trim_start_matches(['"', '\'', '`', '*']).trim_start();
+            if let Some(rhs) = value.strip_prefix([':', '：', '=', '＝']) {
+                return !rhs.trim().is_empty();
+            }
+            if key.is_ascii() && tail.starts_with(char::is_whitespace) {
+                return value
+                    .split_once(|c: char| c.is_whitespace() || matches!(c, ':' | '：' | '='))
+                    .is_some_and(|(verb, rhs)| {
+                        verb.eq_ignore_ascii_case("is") && !rhs.trim().is_empty()
+                    });
+            }
+            if ["是否", "是什么", "是什麼", "是不是", "为什么", "为何"]
+                .iter()
+                .any(|question| value.starts_with(question))
+            {
+                return false;
+            }
+            ["是", "为", "為", "改为", "改成", "设为", "设置为"]
+                .iter()
+                .any(|verb| {
+                    value
+                        .strip_prefix(verb)
+                        .is_some_and(|rhs| !rhs.trim().is_empty())
+                })
+        })
+}
+
+fn password_error() -> Error {
+    Error::Invalid(
+        "Password data cannot be used in ordinary Seedmem memory. Use the local password store."
+            .into(),
+    )
+}
+
+pub(crate) fn check_memory_text(text: &str) -> Result<()> {
+    if contains_password(text) {
+        return Err(password_error());
+    }
+    Ok(())
+}
+
+fn check_memory_fields(fields: &Map<String, Value>) -> Result<()> {
+    for (key, value) in fields {
+        let field = key.rsplit(['_', '-', '.']).next().unwrap_or_default();
+        if PASSWORD_KEYS
+            .iter()
+            .any(|name| field.eq_ignore_ascii_case(name))
+        {
+            return Err(password_error());
+        }
+        check_memory_text(key)?;
+        check_memory_json(value)?;
+    }
+    Ok(())
+}
+
+pub(crate) fn check_memory_json(value: &Value) -> Result<()> {
+    match value {
+        Value::String(text) => check_memory_text(text),
+        Value::Object(fields) => check_memory_fields(fields),
+        Value::Array(values) => values.iter().try_for_each(check_memory_json),
+        _ => Ok(()),
+    }
+}
+
 pub fn hash(value: &str) -> String {
     format!("{:x}", Sha256::digest(value.as_bytes()))
 }
@@ -119,7 +218,12 @@ impl IngestEvent {
                 "expires_at must be later than remind_at".into(),
             ));
         }
-        Ok(())
+        check_memory_text(&self.text)?;
+        check_memory_text(&self.evidence)?;
+        if let Some(condition) = &self.condition {
+            check_memory_text(condition)?;
+        }
+        check_memory_fields(&self.attributes)
     }
 }
 
@@ -129,7 +233,7 @@ pub fn validate_label(name: &str, value: &str, max: usize) -> Result<()> {
             "{name} must be nonempty and at most {max} bytes without control characters"
         )));
     }
-    Ok(())
+    check_memory_text(value)
 }
 
 #[derive(Clone, Debug, Deserialize, Serialize, PartialEq)]
@@ -233,10 +337,8 @@ pub struct MergeCommit {
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct Revert {
-    #[serde(alias = "revision")]
     pub commit_id: Option<String>,
     pub event_id: Option<String>,
-    #[serde(alias = "source_id")]
     pub idempotency_key: Option<String>,
     pub reason: Option<String>,
     pub request_id: Option<String>,
@@ -256,6 +358,55 @@ impl Revert {
                 "Provide exactly one commit_id, event_id, or idempotency_key".into(),
             ));
         }
+        for text in [
+            &self.commit_id,
+            &self.event_id,
+            &self.idempotency_key,
+            &self.reason,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            check_memory_text(text)?;
+        }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod password_tests {
+    use super::*;
+
+    #[test]
+    fn distinguishes_assignments_from_discussion() {
+        for text in [
+            "邮箱密码是 fiction-only",
+            "密码：\nfiction-only",
+            "密碼為fiction-only",
+            "DB_PASSWORD = fiction-only",
+            "My Password is fiction-only",
+            "Password is:fiction-only",
+            r#"{"password":"fiction-only"}"#,
+            "**密码**: fiction-only",
+            "保存密码 example user\nfiction-only",
+            "记住密码 example user",
+            "/seedmem-password example user\nfiction-only",
+        ] {
+            assert!(contains_password(text));
+        }
+        for text in [
+            "Seedmem 要支持保存密码",
+            "不要保存密码",
+            "怎样记住密码？",
+            "我的邮箱密码是什么？",
+            "密码是否安全？",
+            "密码为什么失效了？",
+            "密码策略要支持长口令",
+            "Password policy",
+            "passwordless=true",
+            "password_required=true",
+        ] {
+            assert!(!contains_password(text));
+        }
     }
 }

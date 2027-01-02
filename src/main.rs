@@ -1,16 +1,16 @@
 use anyhow::{Context, Result, bail};
-use canon::{
+use chrono::{DateTime, Utc};
+use clap::{Parser, Subcommand, ValueEnum};
+use seedmem::{
     bench,
     client::{self, Access},
     engine::{Durability, Engine},
-    hook, install, mcp, migrate,
+    hook, install, mcp,
     model::{IngestEvent, Kind, Revert, validate_label},
     protocol::{AlignRequest, ClientKind, HandshakeRequest},
     search::{DEFAULT_MAX_CHARS, Recall},
     server,
 };
-use chrono::{DateTime, Utc};
-use clap::{Parser, Subcommand, ValueEnum};
 use std::{
     io::{self, Write},
     net::IpAddr,
@@ -19,7 +19,7 @@ use std::{
 use uuid::Uuid;
 
 #[derive(Parser)]
-#[command(version, about = "Canon — Personal memory for your agents")]
+#[command(version, about = "Seedmem — Personal memory for your agents")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -38,7 +38,10 @@ enum Command {
         #[arg(long, value_enum)]
         format: hook::Format,
     },
-    /// Install Canon integration files into agent configuration directories.
+    /// Store a password in the local macOS Keychain, separate from memory.
+    #[command(subcommand)]
+    Password(seedmem::password::Command),
+    /// Install Seedmem integration files into agent configuration directories.
     Install {
         #[arg(long,default_value_os_t = client::home())]
         home: PathBuf,
@@ -55,18 +58,9 @@ enum Command {
         #[arg(long)]
         token_file: Option<PathBuf>,
     },
-    /// Import an existing RecallOS directory without modifying it.
-    MigrateRecallos {
-        #[arg(long,default_value_os_t = client::home().join(".personalmemoryos"))]
-        from: PathBuf,
-        #[arg(long,default_value_os_t = client::default_db())]
-        db: PathBuf,
-        #[arg(long, default_value = "default")]
-        owner: String,
-    },
     /// Exercise concurrent reads and group commits against a temporary WAL database.
     Bench(bench::Options),
-    /// Retrieve scoped and domain-aligned canonical memories.
+    /// Retrieve scoped and domain-aligned standard memories.
     Recall {
         #[command(flatten)]
         access: Access,
@@ -89,7 +83,7 @@ enum Command {
         #[arg(long)]
         json: bool,
     },
-    /// Inspect Canon protocol version, canonical domain catalog, and registered client manifests.
+    /// Inspect Seedmem protocol version, standard domain catalog, and registered client manifests.
     Protocol {
         #[command(flatten)]
         access: Access,
@@ -119,7 +113,7 @@ enum Command {
         #[arg(long)]
         since_rev: Option<u64>,
     },
-    /// Dry-run a candidate rule against Canon's domain taxonomy and client manifest boundaries.
+    /// Dry-run a candidate rule against Seedmem's domain taxonomy and client manifest boundaries.
     Align {
         #[command(flatten)]
         access: Access,
@@ -197,7 +191,7 @@ enum Command {
         #[arg(long, default_value_t = 30)]
         limit: usize,
     },
-    /// Export canonical memory and its complete merge history.
+    /// Export standard memory and its complete merge history.
     Export {
         #[command(flatten)]
         access: Access,
@@ -216,9 +210,9 @@ struct Serve {
     port: u16,
     #[arg(long,default_value_os_t = client::default_db())]
     db: PathBuf,
-    #[arg(long,env = "CANON_TOKEN",conflicts_with_all = ["token_file","no_auth"],hide_env_values = true)]
+    #[arg(long,env = "SEEDMEM_TOKEN",conflicts_with_all = ["token_file","no_auth"],hide_env_values = true)]
     token: Option<String>,
-    #[arg(long, env = "CANON_TOKEN_FILE", conflicts_with = "no_auth")]
+    #[arg(long, env = "SEEDMEM_TOKEN_FILE", conflicts_with = "no_auth")]
     token_file: Option<PathBuf>,
     #[arg(long)]
     no_auth: bool,
@@ -332,7 +326,7 @@ async fn serve(options: Serve) -> Result<()> {
         };
         let token =
             token_file(&path).with_context(|| format!("Prepare token file {}", path.display()))?;
-        eprintln!("Canon bearer token file: {}", path.display());
+        eprintln!("Seedmem bearer token file: {}", path.display());
         Some(token)
     };
     if token.as_ref().is_some_and(|value| {
@@ -342,7 +336,7 @@ async fn serve(options: Serve) -> Result<()> {
     }
     let engine = Engine::open(&options.db, options.durability)?;
     let listener = tokio::net::TcpListener::bind((options.host, options.port)).await?;
-    eprintln!("Canon listening at http://{}", listener.local_addr()?);
+    eprintln!("Seedmem listening at http://{}", listener.local_addr()?);
     axum::serve(
         listener,
         server::router(engine, options.default_owner, token),
@@ -366,10 +360,21 @@ async fn shutdown() {
 
 #[tokio::main(flavor = "multi_thread")]
 async fn main() -> Result<()> {
-    match Cli::parse().command {
+    let cli = Cli::try_parse().unwrap_or_else(|error| {
+        // Clap normally quotes unexpected arguments. Never echo a misplaced value.
+        if std::env::args_os().nth(1).as_deref() == Some(std::ffi::OsStr::new("password"))
+            && error.use_stderr()
+        {
+            eprintln!("Use seedmem password <save|status> <service> <account>. Never pass the password as an argument.");
+            std::process::exit(2);
+        }
+        error.exit()
+    });
+    match cli.command {
         Command::Serve(options) => serve(options).await?,
         Command::Mcp(access) => mcp::stdio(access.client()?, access.owner).await?,
         Command::Hook { access, format } => hook::run(format, &access).await,
+        Command::Password(command) => command.run()?,
         Command::Install {
             home,
             url,
@@ -388,10 +393,6 @@ async fn main() -> Result<()> {
             token_file,
             binary: std::env::current_exe()?,
         })?)?,
-        Command::MigrateRecallos { from, db, owner } => {
-            let engine = Engine::open(db, Durability::Normal)?;
-            print_json(migrate::run(&engine, &from, &owner).await?)?;
-        }
         Command::Bench(options) => bench::run(options).await?.print(),
         Command::Recall {
             access,

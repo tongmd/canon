@@ -2,7 +2,7 @@ use crate::{
     consolidator::{MatchIndex, consolidate},
     model::{
         Agent, Change, Error, IngestEvent, Kind, MergeCommit, Receipt, RecordedEvent, Result,
-        Revert, Rule, validate_label,
+        Revert, Rule, check_memory_text, validate_label,
     },
     protocol::{
         AlignRequest, AlignResult, ClientManifest, DomainSpec, HandshakeRequest, HandshakeResponse,
@@ -77,7 +77,7 @@ impl Export {
     pub fn markdown(&self) -> String {
         use std::fmt::Write;
         let mut out = format!(
-            "# Canon memory\n\nOwner **{}** · Revision **{}**\n",
+            "# Seedmem memory\n\nOwner **{}** · Revision **{}**\n",
             self.owner, self.revision
         );
         for rule in &self.rules {
@@ -168,13 +168,13 @@ impl Engine {
         let db_path = path.canonicalize()?;
         // Keep the process lock separate from SQLite's platform-specific file locks.
         let mut lock_path = db_path.as_os_str().to_owned();
-        lock_path.push(".canon-lock");
+        lock_path.push(".seedmem-lock");
         let process_lock = file_options.open(lock_path)?;
         FileExt::try_lock_exclusive(&process_lock).map_err(|error| anyhow::anyhow!(
-            "Cannot acquire the Canon database writer lock for {}. Use --url when a server owns this database ({error})",path.display()
+            "Cannot acquire the Seedmem database writer lock for {}. Use --url when a server owns this database ({error})",path.display()
         ))?;
-        let db = storage::connect(&db_path, durability).context("Open Canon SQLite database")?;
-        storage::initialize(&db).context("Initialize Canon SQLite schema")?;
+        let db = storage::connect(&db_path, durability).context("Open Seedmem SQLite database")?;
+        storage::initialize(&db).context("Initialize Seedmem SQLite schema")?;
         let owners = storage::owners(&db)?;
         let lock = Arc::new(process_lock);
         let checkpointer = storage::Checkpointer::start(db, Arc::clone(&lock))?;
@@ -202,7 +202,7 @@ impl Engine {
         let published = Arc::clone(&snapshot);
         let lock = Arc::clone(&self.0.lock);
         let worker = std::thread::Builder::new()
-            .name("canon-writer".into())
+            .name("seedmem-writer".into())
             .spawn(move || {
                 let _lock = lock;
                 actor.run(rx, &published);
@@ -309,6 +309,10 @@ impl Engine {
     }
 
     pub fn align(&self, owner: &str, request: &AlignRequest) -> Result<AlignResult> {
+        check_memory_text(&request.text)?;
+        if let Some(condition) = &request.condition {
+            check_memory_text(condition)?;
+        }
         if let Some(cid) = &request.client_id {
             validate_label("client_id", cid, 128)?;
         }
@@ -741,7 +745,7 @@ impl Actor {
         let committed = group.events.is_empty()
             || self
                 .commit(&mut group, snapshot)
-                .map_err(|error| eprintln!("Canon commit failed: {error:#}"))
+                .map_err(|error| eprintln!("Seedmem commit failed: {error:#}"))
                 .is_ok();
         for ((start, reply), status) in responses.into_iter().zip(response) {
             let result = match status {
@@ -751,7 +755,7 @@ impl Actor {
                     Ok((group.events[index].receipt.clone(), duplicate))
                 }
                 Response::Pending(..) => {
-                    Err(Error::Internal("Could not commit Canon events".into()))
+                    Err(Error::Internal("Could not commit Seedmem events".into()))
                 }
             }
             .map(|(mut receipt, duplicate)| {
@@ -850,8 +854,8 @@ impl Actor {
         let event = IngestEvent {
             idempotency_key: request
                 .request_id
-                .unwrap_or_else(|| format!("canon/revert/{}", Uuid::new_v4())),
-            agent_id: "canon-revert".into(),
+                .unwrap_or_else(|| format!("seedmem/revert/{}", Uuid::new_v4())),
+            agent_id: "seedmem-revert".into(),
             kind: Kind::Revert,
             scope: "global".into(),
             evidence: group.reason.clone().unwrap_or_default(),

@@ -1,6 +1,6 @@
 use crate::{
     engine::Engine,
-    model::{IngestEvent, Receipt, Revert},
+    model::{IngestEvent, Receipt, Revert, check_memory_json, check_memory_text},
     protocol::{
         AlignRequest, AlignResult, HandshakeRequest, HandshakeResponse, PROTOCOL_VERSION,
         ProtocolDescriptor, domain_catalog,
@@ -17,18 +17,18 @@ use std::{path::PathBuf, time::Duration};
 pub struct Access {
     #[arg(long, default_value_os_t = default_db())]
     pub db: PathBuf,
-    #[arg(long, env = "CANON_URL")]
+    #[arg(long, env = "SEEDMEM_URL")]
     pub url: Option<String>,
-    #[arg(long, default_value = "default", env = "CANON_OWNER")]
+    #[arg(long, default_value = "default", env = "SEEDMEM_OWNER")]
     pub owner: String,
     #[arg(
         long,
-        env = "CANON_TOKEN",
+        env = "SEEDMEM_TOKEN",
         conflicts_with = "token_file",
         hide_env_values = true
     )]
     pub token: Option<String>,
-    #[arg(long, env = "CANON_TOKEN_FILE")]
+    #[arg(long, env = "SEEDMEM_TOKEN_FILE")]
     pub token_file: Option<PathBuf>,
 }
 
@@ -37,11 +37,11 @@ pub fn home() -> PathBuf {
 }
 
 pub fn default_db() -> PathBuf {
-    home().join(".canon/canon.db")
+    home().join(".seedmem/seedmem.db")
 }
 
 pub fn default_token_file() -> PathBuf {
-    home().join(".canon/token")
+    home().join(".seedmem/token")
 }
 
 impl Access {
@@ -83,7 +83,7 @@ pub struct Remote {
 
 impl Remote {
     pub fn new(url: &str, token: Option<String>) -> Result<Self> {
-        let mut base = Url::parse(url.trim_end_matches('/')).context("Invalid Canon URL")?;
+        let mut base = Url::parse(url.trim_end_matches('/')).context("Invalid Seedmem URL")?;
         if !matches!(base.scheme(), "http" | "https")
             || base.host_str().is_none()
             || base.query().is_some()
@@ -91,7 +91,9 @@ impl Remote {
             || !base.username().is_empty()
             || base.password().is_some()
         {
-            bail!("Canon URL must be an HTTP(S) base URL without credentials or query parameters");
+            bail!(
+                "Seedmem URL must be an HTTP(S) base URL without credentials or query parameters"
+            );
         }
         if let Some(path) = base.path().strip_suffix("/mcp") {
             let path = path.to_owned();
@@ -105,7 +107,7 @@ impl Remote {
             .is_some_and(|host| matches!(host, "localhost" | "127.0.0.1" | "[::1]"));
         let token = token
             .or_else(|| {
-                (loopback && matches!(base.port(), Some(19510 | 19504)))
+                (loopback && base.port() == Some(19510))
                     .then(|| std::fs::read_to_string(default_token_file()).ok())
                     .flatten()
             })
@@ -128,6 +130,15 @@ impl Remote {
         query: &[(&str, String)],
         body: Option<Value>,
     ) -> Result<Response> {
+        // Check before constructing the URL (including recall GET parameters)
+        // or serializing a request for an older or separately managed server.
+        check_memory_text(owner)?;
+        for (_, text) in query {
+            check_memory_text(text)?;
+        }
+        if let Some(data) = &body {
+            check_memory_json(data)?;
+        }
         let mut url = self.base.clone();
         url.set_path(&format!(
             "{}{}",
@@ -148,7 +159,7 @@ impl Remote {
         let response = request
             .send()
             .await
-            .context("Canon server is unavailable")?;
+            .context("Seedmem server is unavailable")?;
         if !response.status().is_success() {
             let status = response.status();
             let body = response.json::<Value>().await.unwrap_or_default();
@@ -156,7 +167,7 @@ impl Remote {
                 .get("error")
                 .and_then(Value::as_str)
                 .unwrap_or("request failed");
-            bail!("Canon returned {status}: {detail}");
+            bail!("Seedmem returned {status}: {detail}");
         }
         Ok(response)
     }
@@ -173,7 +184,7 @@ impl Remote {
             .await?
             .json()
             .await
-            .context("Invalid response from Canon")
+            .context("Invalid response from Seedmem")
     }
 }
 
@@ -352,13 +363,75 @@ impl Client {
             }
             Self::Remote(remote) => {
                 let reply: Value = remote.json(Method::POST,"/mcp",owner,&[],Some(json!({
-                    "jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"canon_status","arguments":{}}
+                    "jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"seedmem_status","arguments":{}}
                 }))).await?;
                 let payload = reply
                     .pointer("/result/content/0/text")
                     .and_then(Value::as_str)
-                    .context("Missing Canon status payload")?;
+                    .context("Missing Seedmem status payload")?;
                 Ok(serde_json::from_str(payload)?)
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod password_tests {
+    use super::*;
+
+    fn event() -> IngestEvent {
+        IngestEvent {
+            idempotency_key: "example".into(),
+            agent_id: "test".into(),
+            scope: "global".into(),
+            text: "A normal preference".into(),
+            ..Default::default()
+        }
+    }
+
+    #[tokio::test]
+    async fn rejects_ordinary_memory_and_remote_queries_without_echoing_input() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::open(dir.path().join("test.db"), Default::default()).unwrap();
+        // A request sent accidentally will fail with a different error.
+        let remote = Remote::new("http://127.0.0.1:0", None).unwrap();
+        let sample = "密码：fiction-only";
+        let mut bad = event();
+        bad.evidence = sample.into();
+        assert!(
+            engine
+                .ingest_batch("test", vec![event(), bad.clone()])
+                .await
+                .is_err()
+        );
+        assert_eq!(engine.owner_count(), 0);
+
+        for client in [Client::Local(engine), Client::Remote(remote)] {
+            let request = AlignRequest {
+                condition: Some(sample.into()),
+                text: "A normal preference".into(),
+                ..Default::default()
+            };
+            let mut nested = event();
+            nested
+                .attributes
+                .insert("data".into(), json!([{"passWORD": "fiction-only"}]));
+            for err in [
+                client.ingest("test", bad.clone()).await.unwrap_err(),
+                client.ingest("test", nested).await.unwrap_err(),
+                client.align("test", &request).await.unwrap_err(),
+            ] {
+                assert!(err.to_string().contains("Password data"));
+                assert!(!format!("{err:#}").contains("fiction-only"));
+            }
+            if matches!(client, Client::Remote(_)) {
+                let query = Recall {
+                    query: sample.into(),
+                    ..Default::default()
+                };
+                let err = client.recall("test", &query).await.unwrap_err();
+                assert!(err.to_string().contains("Password data"));
+                assert!(!format!("{err:#}").contains("fiction-only"));
             }
         }
     }

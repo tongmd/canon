@@ -78,7 +78,7 @@ impl Checkpointer {
         let pending = Arc::clone(&dirty);
         let (shutdown, stopped) = mpsc::channel();
         let worker = thread::Builder::new()
-            .name("canon-checkpoint".into())
+            .name("seedmem-checkpoint".into())
             .spawn(move || {
                 let _lock = process_lock;
                 loop {
@@ -94,7 +94,7 @@ impl Checkpointer {
                             Ok(_) => {}
                             Err(error) => {
                                 pending.store(true, Ordering::Release);
-                                eprintln!("Canon WAL checkpoint: {error}");
+                                eprintln!("Seedmem WAL checkpoint: {error}");
                             }
                         }
                     }

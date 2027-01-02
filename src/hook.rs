@@ -2,6 +2,7 @@ use crate::{client::Access, search::Recall};
 use anyhow::Result;
 use serde_json::{Value, json};
 use std::{io::Read, path::Path};
+use zeroize::{Zeroize, Zeroizing};
 
 #[derive(Clone, Copy, clap::ValueEnum)]
 pub enum Format {
@@ -101,10 +102,7 @@ pub fn scopes(prompt: &str) -> Vec<String> {
 
 fn local_config(cwd: &str) -> (Option<String>, Option<String>) {
     let cwd = Path::new(cwd);
-    for path in cwd
-        .ancestors()
-        .flat_map(|dir| [dir.join(".canon.json"), dir.join(".recallos.json")])
-    {
+    for path in cwd.ancestors().map(|dir| dir.join(".seedmem.json")) {
         let Ok(bytes) = std::fs::read(path) else {
             continue;
         };
@@ -139,13 +137,34 @@ fn default_client_id(format: Format) -> &'static str {
     }
 }
 
-pub async fn output(format: Format, access: &Access, input: Value) -> Result<Value> {
+pub async fn output(format: Format, access: &Access, mut input: Value) -> Result<Value> {
+    let event = input
+        .get("hook_event_name")
+        .or_else(|| input.get("hookEventName"))
+        .and_then(Value::as_str);
+    let submit = match format {
+        Format::Antigravity => event == Some("PreInvocation"),
+        Format::Claude | Format::Codex => event == Some("UserPromptSubmit"),
+        Format::Opencode => event == Some("chat.message"),
+    };
     let prompt = input
         .get("lastUserInput")
         .or_else(|| input.get("prompt"))
         .or_else(|| input.get("text"))
         .and_then(Value::as_str)
         .unwrap_or_default();
+    if let Some((notice, consume)) = crate::password::hook(prompt, submit) {
+        // Never resolve project configuration, remote credentials or search for a password request.
+        for key in ["prompt", "lastUserInput", "text"] {
+            if let Some(Value::String(value)) = input.get_mut(key) {
+                value.zeroize();
+            }
+        }
+        if consume && matches!(format, Format::Claude | Format::Codex) {
+            return Ok(json!({"decision":"block", "reason":notice}));
+        }
+        return Ok(context_output(format, notice));
+    }
     let cwd = input
         .get("cwd")
         .and_then(Value::as_str)
@@ -167,7 +186,13 @@ pub async fn output(format: Format, access: &Access, input: Value) -> Result<Val
         scopes,
         project,
         client_id,
-        query: prompt.into(),
+        // Free-form chat can include an unlabelled password. Automatic remote
+        // hooks use the inferred scopes only. Explicit search remains available.
+        query: if access.url.is_some() {
+            String::new()
+        } else {
+            prompt.into()
+        },
         ..Default::default()
     };
     let memory =
@@ -176,30 +201,35 @@ pub async fn output(format: Format, access: &Access, input: Value) -> Result<Val
         return Ok(json!({}));
     }
     let context = format!(
-        "Canon · 知我 snapshot rev={}\n{}",
+        "Seedmem snapshot rev={}\n{}",
         memory.revision, memory.context
     );
-    Ok(match format {
+    Ok(context_output(format, &context))
+}
+
+fn context_output(format: Format, context: &str) -> Value {
+    match format {
         Format::Antigravity => json!({"injectSteps":[{"systemMessage":{"systemMessage":context}}]}),
         Format::Claude | Format::Codex => {
             json!({"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":context}})
         }
         Format::Opencode => json!({"additionalContext":context}),
-    })
+    }
 }
 
 pub async fn run(format: Format, access: &Access) {
-    let mut input = String::new();
+    let mut input = Zeroizing::new(String::new());
     let parsed = std::io::stdin()
         .take(1024 * 1024)
         .read_to_string(&mut input)
         .ok()
         .and_then(|_| serde_json::from_str(&input).ok());
+    input.zeroize();
     let result = if let Some(input) = parsed {
         match output(format, access, input).await {
             Ok(value) => value,
             Err(error) => {
-                eprintln!("Canon hook: {error:#}");
+                eprintln!("Seedmem hook: {error:#}");
                 json!({})
             }
         }

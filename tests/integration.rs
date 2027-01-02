@@ -3,12 +3,12 @@ use axum::{
     body::{Body, to_bytes},
     http::{Request, StatusCode},
 };
-use canon::{
+use seedmem::{
     client::{Access, Client},
     engine::Engine,
     hook::{self, Format},
-    install, mcp, migrate,
-    model::{IngestEvent, Kind, Revert},
+    install, mcp,
+    model::{IngestEvent, Revert},
     search::Recall,
     server,
 };
@@ -29,7 +29,7 @@ fn event(key: &str, scope: &str, text: &str) -> IngestEvent {
 #[tokio::test]
 async fn recall_search_merge_revert_and_reload() {
     let dir = tempdir().unwrap();
-    let path = dir.path().join("canon.db");
+    let path = dir.path().join("seedmem.db");
     let engine = Engine::open(&path, Default::default()).unwrap();
     let owner = "river";
     let mut expired = event("expired", "global", "Old rule");
@@ -170,7 +170,7 @@ async fn send(
     let mut builder = Request::builder()
         .method(method)
         .uri(uri)
-        .header("host", "canon.test");
+        .header("host", "seedmem.test");
     if auth {
         builder = builder.header("authorization", "Bearer testing-token");
     }
@@ -195,9 +195,9 @@ async fn send(
 }
 
 #[tokio::test]
-async fn http_and_legacy_liveui_contract() {
+async fn http_auth_and_batch_contract() {
     let root = tempdir().unwrap();
-    let engine = Engine::open(root.path().join("canon.db"), Default::default()).unwrap();
+    let engine = Engine::open(root.path().join("seedmem.db"), Default::default()).unwrap();
     let app = server::router(engine, "default".into(), Some("testing-token".into()));
     assert_eq!(
         send(&app, "GET", "/health", None, false, None).await.0,
@@ -219,76 +219,6 @@ async fn http_and_legacy_liveui_contract() {
         .await
         .0,
         StatusCode::FORBIDDEN
-    );
-    let body = json!({"owner":"liveui-user","operation":"apply","arguments":{
-        "rule_id":"ui-custom","scope":"liveui","project":null,"source_id":"liveui/s1","base_revision":"0",
-        "text":"Test preference","evidence":"explicit","attributes":{"origin":"liveui","liveui_id":"custom","condition":"When testing","liveui_scope":"global"}
-    }});
-    let (status, result) = send(
-        &app,
-        "POST",
-        "/v1/memory",
-        Some(body.clone()),
-        true,
-        Some("http://canon.test"),
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK, "{result}");
-    assert_eq!(
-        serde_json::from_str::<Value>(&result).unwrap()["revision"],
-        "1"
-    );
-    assert!(
-        send(&app, "POST", "/v1/memory", Some(body), true, None)
-            .await
-            .1
-            .contains("already_processed")
-    );
-    let snapshot = json!({"owner":"liveui-user","operation":"snapshot"});
-    let (status, result) = send(
-        &app,
-        "POST",
-        "/v1/memory",
-        Some(snapshot.clone()),
-        true,
-        None,
-    )
-    .await;
-    assert_eq!(status, StatusCode::OK);
-    let state: Value = serde_json::from_str(&result).unwrap();
-    assert_eq!(state["rules"][0]["id"], "ui-custom");
-    assert_eq!(state["rules"][0]["attributes"]["liveui_id"], "custom");
-    assert!(state["rules"][0]["updated_at"].is_string());
-    let revert = json!({"owner":"liveui-user","operation":"revert","arguments":{
-        "source_id":"liveui/s1","request_id":"liveui/r1","base_revision":"1"
-    }});
-    assert!(
-        send(&app, "POST", "/v1/memory", Some(revert.clone()), true, None)
-            .await
-            .1
-            .contains("reverted")
-    );
-    assert!(
-        send(&app, "POST", "/v1/memory", Some(revert), true, None)
-            .await
-            .1
-            .contains("already_processed")
-    );
-    assert_eq!(
-        serde_json::from_str::<Value>(
-            &send(&app, "POST", "/v1/memory", Some(snapshot), true, None)
-                .await
-                .1
-        )
-        .unwrap()["rules"],
-        json!([])
-    );
-    let history = json!({"owner":"liveui-user","operation":"recall","arguments":{"revision":"1","scopes":["liveui"]}});
-    assert!(
-        send(&app, "POST", "/v1/memory", Some(history), true, None)
-            .await
-            .1
-            .contains("Test preference")
     );
     let burst = json!({"owner":"river","events":[event("one","global","test river memory"),event("two","coding","observe SQLite")]});
     let (status, body) = send(&app, "POST", "/v1/events/batch", Some(burst), true, None).await;
@@ -321,7 +251,7 @@ async fn http_and_legacy_liveui_contract() {
 #[tokio::test]
 async fn mcp_transports_and_hooks() {
     let root = tempdir().unwrap();
-    let path = root.path().join("canon.db");
+    let path = root.path().join("seedmem.db");
     let engine = Engine::open(&path, Default::default()).unwrap();
     engine
         .ingest(
@@ -351,7 +281,7 @@ async fn mcp_transports_and_hooks() {
         StatusCode::METHOD_NOT_ALLOWED
     );
     let request =
-        json!({"jsonrpc":"2.0","method":"tools/call","id":2,"params":{"name":"canon_status"}});
+        json!({"jsonrpc":"2.0","method":"tools/call","id":2,"params":{"name":"seedmem_status"}});
     let (status, reply) = send(&app, "POST", "/mcp", Some(request), true, None).await;
     assert_eq!(status, StatusCode::OK, "{reply}");
     assert!(reply.contains("active_rule_count"));
@@ -368,7 +298,7 @@ async fn mcp_transports_and_hooks() {
         "method": "tools/call",
         "id": 3,
         "params": {
-            "name": "canon_align",
+            "name": "seedmem_align",
             "arguments": {
                 "handshake": true,
                 "client_id": "betty",
@@ -398,7 +328,7 @@ async fn mcp_transports_and_hooks() {
         output["injectSteps"][0]["systemMessage"]["systemMessage"]
             .as_str()
             .unwrap()
-            .contains("Canon · 知我 snapshot rev=1")
+            .contains("Seedmem snapshot rev=1")
     );
     let output = hook::output(Format::Claude, &access, json!({"prompt":"Write a draft"}))
         .await
@@ -428,49 +358,8 @@ async fn mcp_transports_and_hooks() {
 }
 
 #[tokio::test]
-async fn migration_and_installer_are_idempotent() {
+async fn installer_is_idempotent() {
     let root = tempdir().unwrap();
-    let from = root.path().join("legacy");
-    std::fs::create_dir_all(from.join("rules/coding")).unwrap();
-    std::fs::create_dir_all(from.join("events")).unwrap();
-    let file = from.join("rules/coding/test.md");
-    let before = "---\n{\"id\":\"test\",\"scope\":\"coding\",\"attributes\":{\"condition\":\"In tests\"}}\n---\nUse isolated stores.\n";
-    std::fs::write(&file, before).unwrap();
-    std::fs::write(
-        from.join("events/event.json"),
-        r#"{"kind":"feedback","source_id":"original","before":null,"after":"legacy"}"#,
-    )
-    .unwrap();
-    let engine = Engine::open(root.path().join("canon.db"), Default::default()).unwrap();
-    let first = migrate::run(&engine, &from, "default").await.unwrap();
-    assert_eq!(
-        (first.rules, first.historical_events, first.imported),
-        (1, 1, 2)
-    );
-    let again = migrate::run(&engine, &from, "default").await.unwrap();
-    assert_eq!(again.already_processed, 2);
-    assert_eq!(std::fs::read_to_string(&file).unwrap(), before);
-    assert_eq!(
-        engine.snapshot("default").unwrap().rules[0]
-            .condition
-            .as_deref(),
-        Some("In tests")
-    );
-    assert_eq!(
-        engine
-            .export("default")
-            .await
-            .unwrap()
-            .commits
-            .iter()
-            .flat_map(|c| &c.events)
-            .find(|r| r.event.kind == Kind::Observation)
-            .unwrap()
-            .event
-            .attributes["source_id"],
-        "original"
-    );
-
     let home = root.path().join("home");
     for (path, contents) in [
         (
@@ -486,7 +375,7 @@ async fn migration_and_installer_are_idempotent() {
         (".dsh/profiles/web/cordis.patch.yml", "# comment\n[]\n"),
         (
             ".local/share/harness-telegram/deepseek/dsh/profiles/headless/cordis.patch.yml",
-            "- id: llm-pi-ai\n  config:\n    provider: aliyun\n- insert:\n  - id: recallos-context\n    name: /old/recallos.mjs\n  - id: recallos-mcp\n    name: '@deepseek-ai/dsh-mcp-client'\n",
+            "- id: llm-pi-ai\n  config:\n    provider: aliyun\n",
         ),
     ] {
         let path = home.join(path);
@@ -501,7 +390,7 @@ async fn migration_and_installer_are_idempotent() {
         remote_mcp: false,
         remote_auth: false,
         token_file: None,
-        binary: root.path().join("a path/canon"),
+        binary: root.path().join("a path/seedmem"),
     };
     let report = install::run(&options).unwrap();
     assert!(
@@ -509,26 +398,23 @@ async fn migration_and_installer_are_idempotent() {
     );
     assert!(install::run(&options).unwrap().changed.is_empty());
     let config = std::fs::read_to_string(home.join(".codex/config.toml")).unwrap();
-    assert!(config.contains("[mcp_servers.canon]") && config.contains("[mcp_servers.other]"));
+    assert!(config.contains("[mcp_servers.seedmem]") && config.contains("[mcp_servers.other]"));
     assert!(
-        home.join(".gemini/config/plugins/canon/skills/canon-memory/SKILL.md")
+        home.join(".gemini/config/plugins/seedmem/skills/seedmem/SKILL.md")
             .exists()
     );
     let dsh_web = std::fs::read_to_string(home.join(".dsh/profiles/web/cordis.patch.yml")).unwrap();
     assert!(
-        dsh_web.contains("id: canon-context")
-            && dsh_web.contains("id: canon-mcp")
+        dsh_web.contains("# comment")
+            && dsh_web.contains("id: seedmem-context")
+            && dsh_web.contains("id: seedmem-mcp")
             && !dsh_web.contains("[]")
     );
     let dsh_headless = std::fs::read_to_string(
         home.join(".local/share/harness-telegram/deepseek/dsh/profiles/headless/cordis.patch.yml"),
     )
     .unwrap();
-    assert!(
-        dsh_headless.contains("id: llm-pi-ai")
-            && dsh_headless.contains("id: canon-mcp")
-            && !dsh_headless.contains("recallos-")
-    );
+    assert!(dsh_headless.contains("id: llm-pi-ai") && dsh_headless.contains("id: seedmem-mcp"));
     let options = install::Options {
         remote_mcp: true,
         remote_auth: true,
@@ -536,14 +422,15 @@ async fn migration_and_installer_are_idempotent() {
     };
     install::run(&options).unwrap();
     let config =
-        std::fs::read_to_string(home.join(".gemini/config/plugins/canon/mcp_config.json")).unwrap();
-    assert!(config.contains("/mcp?owner=default") && config.contains("Bearer ${CANON_TOKEN}"));
+        std::fs::read_to_string(home.join(".gemini/config/plugins/seedmem/mcp_config.json"))
+            .unwrap();
+    assert!(config.contains("/mcp?owner=default") && config.contains("Bearer ${SEEDMEM_TOKEN}"));
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn split_large_batches_and_isolate_owners() {
     let root = tempdir().unwrap();
-    let path = root.path().join("canon.db");
+    let path = root.path().join("seedmem.db");
     let engine = Engine::open(&path, Default::default()).unwrap();
     assert!(Engine::open(&path, Default::default()).is_err());
     let make_batch = |owner: &str| {
@@ -592,7 +479,7 @@ async fn split_large_batches_and_isolate_owners() {
             },
         )
         .await;
-    assert!(matches!(stale, Err(canon::model::Error::Stale(_))));
+    assert!(matches!(stale, Err(seedmem::model::Error::Stale(_))));
     let latest = engine
         .revert(
             "first",
@@ -609,11 +496,11 @@ async fn split_large_batches_and_isolate_owners() {
 #[tokio::test]
 async fn client_manifest_handshake_domain_isolation_and_delta_sync() {
     let root = tempdir().unwrap();
-    let path = root.path().join("canon.db");
+    let path = root.path().join("seedmem.db");
     let engine = Engine::open(&path, Default::default()).unwrap();
     let app = server::router(engine, "tong".into(), Some("testing-token".into()));
 
-    // 1. Protocol discovery exposes canonical domains and endpoints.
+    // 1. Protocol discovery exposes standard domains and endpoints.
     let (status, proto_raw) = send(&app, "GET", "/v1/protocol", None, true, None).await;
     assert_eq!(status, StatusCode::OK, "{proto_raw}");
     let proto: Value = serde_json::from_str(&proto_raw).unwrap();
@@ -634,7 +521,7 @@ async fn client_manifest_handshake_domain_isolation_and_delta_sync() {
                 "agent_id": "antigravity",
                 "scope": "global",
                 "domains": ["ops"],
-                "text": "访问 kiti 使用 ssh zhangtong@10.176.56.72 -p 10246"
+                "text": "访问 测试服务器使用 ssh demo@192.0.2.10"
             },
             {
                 "idempotency_key": "seed/arxiv",
@@ -701,7 +588,7 @@ async fn client_manifest_handshake_domain_isolation_and_delta_sync() {
     let ulemi_ctx = ulemi_mem["context"].as_str().unwrap();
     assert!(ulemi_ctx.contains("不要使用中点"));
     assert!(ulemi_ctx.contains("优先展示清单内容"));
-    assert!(!ulemi_ctx.contains("10.176.56.72"));
+    assert!(!ulemi_ctx.contains("192.0.2.10"));
     assert!(!ulemi_ctx.contains("cs.AI"));
     assert!(!ulemi_ctx.contains("LiveUI演示756"));
 
@@ -712,7 +599,7 @@ async fn client_manifest_handshake_domain_isolation_and_delta_sync() {
         .unwrap()
         .to_owned();
     assert!(betty_ctx.contains("Betty"));
-    assert!(!betty_ctx.contains("10.176.56.72"));
+    assert!(!betty_ctx.contains("192.0.2.10"));
     assert!(!betty_ctx.contains("cs.AI"));
     assert!(!betty_ctx.contains("LiveUI演示756"));
     assert!(!betty_ctx.contains("优先展示清单内容"));
@@ -723,7 +610,7 @@ async fn client_manifest_handshake_domain_isolation_and_delta_sync() {
         .as_str()
         .unwrap()
         .to_owned();
-    assert!(codex_ctx.contains("10.176.56.72"));
+    assert!(codex_ctx.contains("192.0.2.10"));
     assert!(codex_ctx.contains("cs.AI"));
     assert!(!codex_ctx.contains("LiveUI演示756"));
 
@@ -810,7 +697,7 @@ async fn client_manifest_handshake_domain_isolation_and_delta_sync() {
 #[tokio::test]
 async fn prospective_time_capsule_relay_and_domain_isolation() {
     let dir = tempdir().unwrap();
-    let path = dir.path().join("canon-time-capsule.db");
+    let path = dir.path().join("seedmem-time-capsule.db");
     let engine = Engine::open(&path, Default::default()).unwrap();
     let owner = "capsule-user";
 

@@ -1,5 +1,5 @@
 /target/
-/.canon/
+/.seedmem/
 *.db
 *.db-shm
 *.db-wal
@@ -10,7 +10,7 @@
 *.sqlite3-shm
 *.sqlite3-wal
 *.token
-*.canon-lock
+*.seedmem-lock
 .env
 .env.*
 .DS_Store

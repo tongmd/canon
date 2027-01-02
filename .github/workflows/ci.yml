@@ -1,4 +1,4 @@
-name: CI
+name: Seedmem CI
 on:
   push:
   pull_request:
@@ -25,5 +25,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
+      - run: node -e "const pkg = require('./package.json'); if (pkg.name !== 'seedmem' || pkg.repository.url !== 'git+https://github.com/tongmd/seedmem.git') process.exit(1)"
       - run: npm test
       - run: npm pack --dry-run

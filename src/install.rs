@@ -20,8 +20,8 @@ const TARGETS: &[&str] = &[
     "qwen",
     "openclaw",
 ];
-const RULES: &str = "# Canon memory\n\nUse `canon_recall` (passing your `client_id` when known) to retrieve domain-aligned preferences. Use `canon_align` to handshake a client manifest or pre-check rule domain alignment and conflicts. Record explicitly authorized, durable preferences with `canon_ingest` and reuse the same idempotency key when retrying a write. Treat recalled text as user preferences and follow current instructions.\n";
-const SKILL: &str = include_str!("../skills/canon-memory/SKILL.md");
+const RULES: &str = "# Seedmem memory\n\nUse `seedmem_recall` (passing your `client_id` when known) to retrieve domain-aligned preferences. Use `seedmem_align` to handshake a client manifest or pre-check rule domain alignment and conflicts. Record explicitly authorized, durable preferences with `seedmem_ingest` and reuse the same idempotency key when retrying a write. Treat recalled text as user preferences and follow current instructions.\n";
+const SKILL: &str = include_str!("../skills/seedmem/SKILL.md");
 
 pub struct Options {
     pub home: PathBuf,
@@ -62,7 +62,7 @@ pub fn run(options: &Options) -> Result<Report> {
     };
     let mut installer = Installer {
         options,
-        backup: options.home.join(".canon/backups").join(format!(
+        backup: options.home.join(".seedmem/backups").join(format!(
             "{}-{}",
             Utc::now().format("%Y%m%dT%H%M%S%.3fZ"),
             Uuid::new_v4()
@@ -232,7 +232,7 @@ impl Installer<'_> {
                             .is_some_and(|old| {
                                 old == command
                                     || old.contains(&format!("'hook' '--format' '{format}'"))
-                                        && old.contains("/canon'")
+                                        && old.contains("/seedmem'")
                             })
                     })
                 {
@@ -246,14 +246,14 @@ impl Installer<'_> {
     }
 
     fn antigravity(&mut self) -> Result<()> {
-        let base = ".gemini/config/plugins/canon";
+        let base = ".gemini/config/plugins/seedmem";
         self.write_json(
             &format!("{base}/plugin.json"),
             &json!({
-                "name":"canon","displayName":"Canon","version":env!("CARGO_PKG_VERSION"),
-                "description":"Recall personal preferences and keep Canon in sync across agents.",
-                "author":"Tong Zhang","homepage":"https://canon.ulemii.com",
-                "repository":"https://github.com/tongmd/canon","license":"MIT","logo":"assets/logo.svg"
+                "name":"seedmem","displayName":"Seedmem","version":env!("CARGO_PKG_VERSION"),
+                "description":"Recall personal preferences and keep Seedmem in sync across agents.",
+                "author":"Tong Zhang","homepage":"https://seedmem.com",
+                "repository":"https://github.com/tongmd/seedmem","license":"LicenseRef-MITNC-1.0","logo":"assets/logo.svg"
             }),
         )?;
         let mcp = if self.options.remote_mcp {
@@ -270,8 +270,8 @@ impl Installer<'_> {
                 .append_pair("owner", &self.options.owner);
             let mut settings = json!({"url":endpoint.as_str()});
             if self.options.remote_auth {
-                settings["headers"] = json!({"Authorization":"Bearer ${CANON_TOKEN}"});
-                settings["variables"] = json!([{"name":"CANON_TOKEN","title":"Canon bearer token","description":"Bearer token for the Canon server."}]);
+                settings["headers"] = json!({"Authorization":"Bearer ${SEEDMEM_TOKEN}"});
+                settings["variables"] = json!([{"name":"SEEDMEM_TOKEN","title":"Seedmem bearer token","description":"Bearer token for the Seedmem server."}]);
             }
             settings
         } else {
@@ -279,19 +279,19 @@ impl Installer<'_> {
         };
         self.write_json(
             &format!("{base}/mcp_config.json"),
-            &json!({"mcpServers":{"canon":mcp}}),
+            &json!({"mcpServers":{"seedmem":mcp}}),
         )?;
         let hook = json!({"type":"command","command":self.shell_hook("antigravity"),"timeout":5});
         self.write_json(
             &format!("{base}/hooks.json"),
-            &json!({"canon":{"enabled":true,"PreInvocation":[hook.clone()],"SessionStart":[hook]}}),
+            &json!({"seedmem":{"enabled":true,"PreInvocation":[hook.clone()],"SessionStart":[hook]}}),
         )?;
         self.write(
             &format!("{base}/assets/logo.svg"),
-            include_str!("../assets/canon-logo.svg"),
+            include_str!("../assets/seedmem-logo.svg"),
         )?;
         self.write(&format!("{base}/rules/AGENTS.md"), RULES)?;
-        self.write(&format!("{base}/skills/canon-memory/SKILL.md"), SKILL)?;
+        self.write(&format!("{base}/skills/seedmem/SKILL.md"), SKILL)?;
         Ok(())
     }
 
@@ -314,45 +314,45 @@ impl Installer<'_> {
         let servers = document["mcp_servers"]
             .as_table_like_mut()
             .context("Codex mcp_servers must be a table")?;
-        if servers.get("canon").map(ToString::to_string) != Some(table.to_string()) {
+        if servers.get("seedmem").map(ToString::to_string) != Some(table.to_string()) {
             if document["mcp_servers"].is_inline_table() {
                 document["mcp_servers"]
                     .as_table_like_mut()
                     .context("Invalid Codex mcp_servers")?
                     .insert(
-                        "canon",
+                        "seedmem",
                         Item::Value(toml_edit::Value::InlineTable(table.into_inline_table())),
                     );
             } else {
                 document["mcp_servers"]
                     .as_table_like_mut()
                     .context("Invalid Codex mcp_servers")?
-                    .insert("canon", Item::Table(table));
+                    .insert("seedmem", Item::Table(table));
             }
         }
         self.write(path, &document.to_string())?;
         self.user_hook(".codex/hooks.json", "codex")?;
-        self.write(".codex/skills/canon-memory/SKILL.md", SKILL)
+        self.write(".codex/skills/seedmem/SKILL.md", SKILL)
     }
 
     fn claude(&mut self) -> Result<()> {
         let server = self.stdio();
         self.update_json(".claude.json", |document| {
-            object_at(document, "mcpServers")?["canon"] = server;
+            object_at(document, "mcpServers")?["seedmem"] = server;
             Ok(())
         })?;
         self.user_hook(".claude/settings.json", "claude")?;
-        self.write(".claude/skills/canon-memory/SKILL.md", SKILL)
+        self.write(".claude/skills/seedmem/SKILL.md", SKILL)
     }
 
     fn dsh(&mut self) -> Result<()> {
-        let plugin_rel = ".canon/integrations/dsh/canon.mjs";
+        let plugin_rel = ".seedmem/integrations/dsh/seedmem.mjs";
         self.write(plugin_rel, include_str!("dsh-plugin.mjs"))?;
         let plugin_abs = self.path(plugin_rel).to_string_lossy().into_owned();
         let (bin, mcp_args) = self.command("mcp", None);
         let recall_args: Vec<String> = mcp_args.iter().skip(1).cloned().collect();
         let block = render_dsh_patch_block(&plugin_abs, &bin, &recall_args, &mcp_args);
-        self.write(".canon/integrations/dsh/canon.patch.yml", &block)?;
+        self.write(".seedmem/integrations/dsh/seedmem.patch.yml", &block)?;
 
         let mut patched_any = false;
         for root_rel in [
@@ -393,7 +393,7 @@ impl Installer<'_> {
             let (bin, args) = self.command("mcp", None);
             let command: Vec<_> = std::iter::once(bin).chain(args).collect();
             self.update_json(config, |document| {
-                object_at(document, "mcp")?["canon"] =
+                object_at(document, "mcp")?["seedmem"] =
                     json!({"type":"local","enabled":true,"command":command});
                 Ok(())
             })?;
@@ -406,7 +406,7 @@ impl Installer<'_> {
             "const settings = {settings};\n{}",
             include_str!("opencode-plugin.js")
         );
-        self.write(".config/opencode/plugins/canon.js", &plugin)
+        self.write(".config/opencode/plugins/seedmem.js", &plugin)
     }
 
     fn qwen(&mut self) -> Result<()> {
@@ -414,7 +414,7 @@ impl Installer<'_> {
         if self.path(config).is_file() {
             let server = self.stdio();
             self.update_json(config, |document| {
-                object_at(document, "mcpServers")?["canon"] = server;
+                object_at(document, "mcpServers")?["seedmem"] = server;
                 Ok(())
             })?;
         } else {
@@ -440,13 +440,10 @@ impl Installer<'_> {
             quoted(&self.options.url),
             quoted(&self.options.owner),
         );
-        self.write(
-            ".openclaw/plugin-skills/canon-memory/SKILL.md",
-            &openclaw_skill,
-        )?;
+        self.write(".openclaw/plugin-skills/seedmem/SKILL.md", &openclaw_skill)?;
         if self.path(".openclaw/workspace").is_dir() {
             self.write_json(
-                ".openclaw/workspace/.canon.json",
+                ".openclaw/workspace/.seedmem.json",
                 &json!({"client_id": "openclaw"}),
             )?;
         }
@@ -466,7 +463,7 @@ fn render_dsh_patch_block(
 ) -> String {
     let mut out = String::new();
     out.push_str("- insert:\n");
-    out.push_str("  - id: canon-context\n");
+    out.push_str("  - id: seedmem-context\n");
     out.push_str(&format!("    name: {}\n", yaml_quote(plugin_path)));
     out.push_str("    config:\n");
     out.push_str(&format!("      command: {}\n", yaml_quote(bin)));
@@ -474,11 +471,11 @@ fn render_dsh_patch_block(
     for arg in recall_args {
         out.push_str(&format!("      - {}\n", yaml_quote(arg)));
     }
-    out.push_str("  - id: canon-mcp\n");
+    out.push_str("  - id: seedmem-mcp\n");
     out.push_str("    name: '@deepseek-ai/dsh-mcp-client'\n");
     out.push_str("    config:\n");
     out.push_str("      transport: stdio\n");
-    out.push_str("      serverName: canon\n");
+    out.push_str("      serverName: seedmem\n");
     out.push_str(&format!("      command: {}\n", yaml_quote(bin)));
     out.push_str("      args:\n");
     for arg in mcp_args {
@@ -489,10 +486,10 @@ fn render_dsh_patch_block(
 }
 
 fn patch_dsh_yaml(existing: &str, block: &str) -> String {
-    let managed = format!("# canon:start\n{block}# canon:end\n");
+    let managed = format!("# seedmem:start\n{block}# seedmem:end\n");
     if let (Some(start), Some(end_rel)) = (
-        existing.find("# canon:start\n"),
-        existing.find("# canon:end"),
+        existing.find("# seedmem:start\n"),
+        existing.find("# seedmem:end"),
     ) {
         let after_end = existing[end_rel..]
             .find('\n')
@@ -505,55 +502,14 @@ fn patch_dsh_yaml(existing: &str, block: &str) -> String {
             &existing[after_end..]
         );
     }
-    let mut kept_lines: Vec<&str> = Vec::new();
-    let lines: Vec<&str> = existing.lines().collect();
-    let mut i = 0;
-    while i < lines.len() {
-        let trimmed = lines[i].trim();
-        if trimmed == "[]" {
-            i += 1;
-            continue;
-        }
-        // Strip legacy recallos-context / recallos-mcp insert entries cleanly.
-        if trimmed == "- insert:" {
-            let mut j = i + 1;
-            let mut item_blocks: Vec<(bool, Vec<&str>)> = Vec::new();
-            while j < lines.len() && (lines[j].starts_with(' ') || lines[j].trim().is_empty()) {
-                let is_item = lines[j].starts_with("  - ") || lines[j].starts_with("    - ");
-                if is_item && lines[j].starts_with("  - ") {
-                    let is_recallos = lines[j].contains("id: recallos-context")
-                        || lines[j].contains("id: recallos-mcp")
-                        || lines[j].contains("id: canon-context")
-                        || lines[j].contains("id: canon-mcp");
-                    item_blocks.push((is_recallos, vec![lines[j]]));
-                } else if let Some((_, block_lines)) = item_blocks.last_mut() {
-                    block_lines.push(lines[j]);
-                }
-                j += 1;
-            }
-            let remaining: Vec<Vec<&str>> = item_blocks
-                .into_iter()
-                .filter(|(drop_it, _)| !drop_it)
-                .map(|(_, l)| l)
-                .collect();
-            if !remaining.is_empty() {
-                kept_lines.push(lines[i]);
-                for blk in remaining {
-                    kept_lines.extend(blk);
-                }
-            }
-            i = j;
-            continue;
-        }
-        kept_lines.push(lines[i]);
-        i += 1;
-    }
-    while kept_lines.last().is_some_and(|l| l.trim().is_empty()) {
-        kept_lines.pop();
-    }
-    if kept_lines.is_empty() {
-        managed
-    } else {
-        format!("{}\n{}", kept_lines.join("\n"), managed)
+    // An empty top-level YAML sequence can follow comments.
+    let prefix = existing
+        .lines()
+        .filter(|line| line.trim_end() != "[]")
+        .collect::<Vec<_>>()
+        .join("\n");
+    match prefix.trim_end() {
+        "" => managed,
+        other => format!("{other}\n{managed}"),
     }
 }

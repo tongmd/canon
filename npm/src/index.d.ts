@@ -2,7 +2,7 @@ export declare const PACKAGE_VERSION: string;
 export declare const MCP_PROTOCOL_VERSION: string;
 export declare const SKILL_PATH: string;
 
-export type CanonDomain =
+export type SeedmemDomain =
   | "all"
   | "ui-taste"
   | "personal-apps"
@@ -15,9 +15,9 @@ export type CanonDomain =
   | "benchmark"
   | (string & {});
 
-export type CanonClientKind = "app" | "personal-agent" | "coding-agent";
+export type SeedmemClientKind = "app" | "personal-agent" | "coding-agent";
 
-export interface CanonClientOptions {
+export interface SeedmemClientOptions {
   url?: string;
   owner?: string;
   token?: string;
@@ -32,13 +32,13 @@ export interface HandshakeManifest {
   clientId?: string;
   display_name?: string;
   displayName?: string;
-  kind?: CanonClientKind;
+  kind?: SeedmemClientKind;
   app?: string;
   project?: string;
-  domains?: CanonDomain[];
+  domains?: SeedmemDomain[];
   scopes?: string[];
-  writable_domains?: CanonDomain[];
-  writableDomains?: CanonDomain[];
+  writable_domains?: SeedmemDomain[];
+  writableDomains?: SeedmemDomain[];
   writable_scopes?: string[];
   writableScopes?: string[];
   capabilities?: string[];
@@ -49,7 +49,7 @@ export interface HandshakeManifest {
 export interface RecallQuery {
   client_id?: string;
   clientId?: string;
-  domains?: CanonDomain[] | string;
+  domains?: SeedmemDomain[] | string;
   scopes?: string[] | string;
   project?: string;
   query?: string;
@@ -75,7 +75,7 @@ export interface AlignQuery {
   clientId?: string;
   scope?: string;
   project?: string;
-  domains?: CanonDomain[];
+  domains?: SeedmemDomain[];
   text: string;
   condition?: string;
 }
@@ -90,7 +90,7 @@ export interface IngestInput {
   kind?: "upsert" | "delete" | "observation" | "revert";
   delete?: boolean;
   scope?: string;
-  domains?: CanonDomain[];
+  domains?: SeedmemDomain[];
   project?: string;
   rule_id?: string;
   ruleId?: string;
@@ -130,14 +130,14 @@ export declare function deriveIdempotencyKey(params: {
 }): string;
 export declare function loadSkillMarkdown(): string;
 
-export declare class CanonClient {
+export declare class SeedmemClient {
   readonly base: URL;
   readonly owner: string;
   readonly clientId?: string;
   readonly timeoutMs: number;
   readonly token?: string;
 
-  constructor(options?: CanonClientOptions);
+  constructor(options?: SeedmemClientOptions);
   health(): Promise<Record<string, unknown>>;
   protocol(): Promise<Record<string, unknown>>;
   clients(): Promise<Record<string, unknown>>;
@@ -146,7 +146,7 @@ export declare class CanonClient {
   sync(params?: {
     client_id?: string;
     clientId?: string;
-    domains?: CanonDomain[] | string;
+    domains?: SeedmemDomain[] | string;
     project?: string;
     since_rev?: number;
     sinceRev?: number;

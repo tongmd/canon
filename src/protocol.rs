@@ -570,12 +570,8 @@ impl HandshakeRequest {
                 ],
             });
         let mut notes = Vec::new();
-        if let Some(version) = self.protocol_version
-            && version < PROTOCOL_VERSION
-        {
-            notes.push(format!(
-                "Client spoke protocol v{version}; Canon upgraded alignment contract to v{PROTOCOL_VERSION} ({PROTOCOL_EDITION})."
-            ));
+        if self.protocol_version.is_some_and(|v| v != PROTOCOL_VERSION) {
+            return Err(Error::Invalid("Unsupported protocol version".into()));
         }
         let domains = self
             .domains
@@ -584,7 +580,7 @@ impl HandshakeRequest {
         for domain in &domains {
             if domain != "*" && !is_known_domain(domain) {
                 notes.push(format!(
-                    "Custom domain '{domain}' accepted; canonical domains are listed in available_domains."
+                    "Custom domain '{domain}' accepted; standard domains are listed in available_domains."
                 ));
             }
         }
@@ -772,13 +768,7 @@ pub fn infer_domains(
         "clean mac",
         "session 会话记录",
         "google drive",
-        "kiti",
-        "campus-talent.alibaba.com",
-        "cfff.fudan.edu.cn",
-        "ulemi.stonezhang.com",
-        "app.ulemi.stonezhang.com",
-        "shui.stonezhang.com",
-        "ulemii.com",
+        "seedmem.com",
     ]) {
         out.insert("ops".into());
     }

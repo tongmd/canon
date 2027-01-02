@@ -1,4 +1,4 @@
-name: Publish canon-memory to npm
+name: Publish seedmem to npm
 on:
   push:
     branches: [main]
@@ -12,11 +12,11 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: canon-memory-npm
+  group: seedmem-npm
   cancel-in-progress: false
 jobs:
   prepare:
-    if: github.repository == 'tongmd/canon' && github.ref == 'refs/heads/main'
+    if: github.repository == 'tongmd/seedmem' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.check.outputs.version }}
@@ -47,21 +47,23 @@ jobs:
             const i=a.findIndex((n,i)=>n!==b[i])
             return i>=0 && a[i]>b[i]
           }
-          if(name!=='canon-memory') throw Error('Unexpected package')
+          if(name!=='seedmem') throw Error('Unexpected package')
           parse(version)
           const {BEFORE,MANUAL,GITHUB_OUTPUT}=process.env
-          let release=MANUAL==='true'
+          let release=MANUAL==='true' || Boolean(BEFORE)
           if(BEFORE && !/^0+$/.test(BEFORE)){
             const git=(...args)=>execFileSync('git',args,{encoding:'utf8'})
             if(git('ls-tree',BEFORE,'--','package.json').trim()){
-              const old=JSON.parse(git('show',BEFORE+':package.json')).version
-              release=newer(version,old)
+              const old=JSON.parse(git('show',BEFORE+':package.json'))
+              release=old.name!==name || newer(version,old.version)
             }
           }
           if(release){
-            const r=await fetch('https://registry.npmjs.org/canon-memory/latest')
-            if(!r.ok) throw Error('Cannot verify npm latest: '+r.status)
-            release=newer(version,(await r.json()).version)
+            const r=await fetch('https://registry.npmjs.org/seedmem/latest')
+            if(r.status!==404){
+              if(!r.ok) throw Error('Cannot verify npm latest: '+r.status)
+              release=newer(version,(await r.json()).version)
+            }
           }
           console.log({name,version,release})
           appendFileSync(GITHUB_OUTPUT,'version='+version+'\npublish='+release+'\n')
@@ -83,18 +85,18 @@ jobs:
           archive=$(npm pack --ignore-scripts --silent)
           npm install --ignore-scripts --no-audit --no-fund --prefix "$RUNNER_TEMP/check" "./$archive"
           cd "$RUNNER_TEMP/check"
-          node --input-type=module -e "import {PACKAGE_VERSION} from 'canon-memory'; if(PACKAGE_VERSION!=='${{ needs.prepare.outputs.version }}') process.exit(1)"
+          node --input-type=module -e "import {PACKAGE_VERSION} from 'seedmem'; if(PACKAGE_VERSION!=='${{ needs.prepare.outputs.version }}') process.exit(1)"
       - uses: actions/upload-artifact@v4
         with:
           name: npm-archive
-          path: canon-memory-${{ needs.prepare.outputs.version }}.tgz
+          path: seedmem-${{ needs.prepare.outputs.version }}.tgz
           if-no-files-found: error
           retention-days: 14
   publish:
     needs: [prepare, build]
     if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-latest
-    environment: npm-canon-memory
+    environment: npm-seedmem
     permissions:
       contents: read
       id-token: write
@@ -113,11 +115,11 @@ jobs:
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA"
-          archive="canon-memory-$VERSION.tgz"
+          archive="seedmem-$VERSION.tgz"
           npm publish "$archive" --ignore-scripts --provenance --access public --registry=https://registry.npmjs.org/
           expected="sha512-$(openssl dgst -sha512 -binary "$archive" | openssl base64 -A)"
           for _ in {1..50}; do
-            if [[ "$(npm view "canon-memory@latest" dist.integrity --prefer-online --fetch-retries=0 --fetch-timeout=8000)" == "$expected" ]]; then exit 0; fi
+            if [[ "$(npm view "seedmem@latest" dist.integrity --prefer-online --fetch-retries=0 --fetch-timeout=8000)" == "$expected" ]]; then exit 0; fi
             sleep 10
           done
           exit 1

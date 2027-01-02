@@ -6,12 +6,11 @@ import os from "node:os";
 import path from "node:path";
 import { PassThrough } from "node:stream";
 import test from "node:test";
-import { CanonClient, SKILL_PATH, deriveIdempotencyKey, parseTimeInput } from "../src/index.mjs";
-import { harvestLocalRules } from "../src/harvest.mjs";
-import { installCanonIntegrations } from "../src/installer.mjs";
-import { runMcpStdioServer } from "../src/mcp-stdio.mjs";
+import { SeedmemClient, SKILL_PATH, deriveIdempotencyKey, parseTimeInput } from "../src/index.mjs";
+import { installSeedmemIntegrations } from "../src/installer.mjs";
+import { handleRawPayload, runMcpStdioServer } from "../src/mcp-stdio.mjs";
 
-function startMockCanonServer() {
+function startMockSeedmemServer() {
   let revision = 0;
   const rules = [];
   const seenKeys = new Map();
@@ -34,7 +33,7 @@ function startMockCanonServer() {
       res.setHeader("Content-Type", "application/json");
 
       if (req.method === "GET" && url.pathname === "/health") {
-        res.end(JSON.stringify({ status: "ok", service: "canon", protocol_version: 2 }));
+        res.end(JSON.stringify({ status: "ok", service: "seedmem", protocol_version: 2 }));
         return;
       }
       if (req.method === "GET" && url.pathname === "/v1/protocol") {
@@ -182,16 +181,16 @@ function startMockCanonServer() {
 test("bundled SKILL.md exists and has valid frontmatter", () => {
   assert.ok(fs.existsSync(SKILL_PATH));
   const content = fs.readFileSync(SKILL_PATH, "utf8");
-  assert.match(content, /^---\nname: canon-memory\n/);
-  assert.match(content, /canon_align/);
-  assert.match(content, /canon_recall/);
-  assert.match(content, /canon_ingest/);
+  assert.match(content, /^---\nname: seedmem\n/);
+  assert.match(content, /seedmem_align/);
+  assert.match(content, /seedmem_recall/);
+  assert.match(content, /seedmem_ingest/);
 });
 
-test("CanonClient handshake, domain filtering, idempotent retries & 32x concurrent stress", async () => {
-  const mock = await startMockCanonServer();
+test("SeedmemClient handshake, domain filtering, idempotent retries & 32x concurrent stress", async () => {
+  const mock = await startMockSeedmemServer();
   try {
-    const assistant = new CanonClient({
+    const assistant = new SeedmemClient({
       url: mock.url,
       owner: "alice",
       token: "test-secret",
@@ -254,7 +253,7 @@ test("CanonClient handshake, domain filtering, idempotent retries & 32x concurre
 });
 
 test("Stdio MCP server supports newline JSON-RPC and Content-Length framing", async () => {
-  const mock = await startMockCanonServer();
+  const mock = await startMockSeedmemServer();
   try {
     const stdin = new PassThrough();
     const stdout = new PassThrough();
@@ -293,7 +292,7 @@ test("Stdio MCP server supports newline JSON-RPC and Content-Length framing", as
         id: 3,
         method: "tools/call",
         params: {
-          name: "canon_ingest",
+          name: "seedmem_ingest",
           arguments: {
             scope: "global",
             domains: ["communication"],
@@ -307,7 +306,7 @@ test("Stdio MCP server supports newline JSON-RPC and Content-Length framing", as
         jsonrpc: "2.0",
         id: 4,
         method: "tools/call",
-        params: { name: "canon_recall", arguments: {} },
+        params: { name: "seedmem_recall", arguments: {} },
       })}\n`
     );
     stdin.end();
@@ -319,8 +318,8 @@ test("Stdio MCP server supports newline JSON-RPC and Content-Length framing", as
       .split("\n")
       .map((l) => JSON.parse(l));
     assert.equal(lines.length, 4);
-    assert.equal(lines[0].result.serverInfo.name, "canon-memory");
-    assert.equal(lines[1].result.tools.length, 5);
+    assert.equal(lines[0].result.serverInfo.name, "seedmem");
+    assert.equal(lines[1].result.tools.length, process.platform === "darwin" ? 6 : 5);
     assert.match(lines[3].result.content[0].text, /Keep collaborator follow-ups concise/);
   } finally {
     await mock.close();
@@ -328,27 +327,14 @@ test("Stdio MCP server supports newline JSON-RPC and Content-Length framing", as
 });
 
 test("Universal installer configures all targets non-destructively with backups", async () => {
-  const mock = await startMockCanonServer();
-  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "canon-npm-install-"));
+  const mock = await startMockSeedmemServer();
+  const tmpHome = fs.mkdtempSync(path.join(os.tmpdir(), "seedmem-npm-install-"));
   try {
     fs.writeFileSync(
       path.join(tmpHome, ".claude.json"),
       JSON.stringify({ existingKey: true, mcpServers: { other: { command: "echo" } } }, null, 2)
     );
-    fs.mkdirSync(path.join(tmpHome, ".claude"), { recursive: true });
-    fs.writeFileSync(
-      path.join(tmpHome, ".claude/CLAUDE.md"),
-      [
-        "# Style & Engineering",
-        "- Keep all product cards borderless on a crisp #ffffff canvas without 1px grey cages.",
-        "- Run cargo test before committing any backend change.",
-        "- OPENAI_API_KEY=sk-secret1234567890abcdef should never be harvested.",
-        "# Canon memory",
-        "- Always call canon_recall before work.",
-      ].join("\n")
-    );
-
-    const report = await installCanonIntegrations({
+    const report = await installSeedmemIntegrations({
       homeDir: tmpHome,
       url: mock.url,
       owner: "alice",
@@ -359,17 +345,7 @@ test("Universal installer configures all targets non-destructively with backups"
 
     assert.equal(report.targets.length, 7);
     assert.ok(report.backup);
-    assert.ok(report.harvest);
-    assert.equal(report.harvest.discovered, 2);
-    assert.equal(report.harvest.merged, 2);
-    assert.equal(report.harvest.domains["ui-taste"], 1);
-    assert.equal(report.harvest.domains.coding, 1);
-
-    // Second harvest is 100% idempotent
-    const client = new CanonClient({ url: mock.url, owner: "alice", token: "test-secret" });
-    const secondHarvest = await harvestLocalRules({ client, homeDir: tmpHome });
-    assert.equal(secondHarvest.duplicates, 2);
-
+    const client = new SeedmemClient({ url: mock.url, owner: "alice", token: "test-secret" });
     // Time-capsule remind_at shorthand parsing & ingestion
     const isoFuture = parseTimeInput("+365d");
     assert.ok(Date.parse(isoFuture) > Date.now() + 360 * 86400_000);
@@ -381,25 +357,25 @@ test("Universal installer configures all targets non-destructively with backups"
       remindAt: "+365d",
     });
     assert.equal(reminderReceipt.status, "merged");
-    assert.ok(fs.existsSync(path.join(tmpHome, ".openclaw/skills/canon-memory/SKILL.md")));
-    assert.ok(fs.existsSync(path.join(tmpHome, ".claude/skills/canon-memory/SKILL.md")));
-    assert.ok(fs.existsSync(path.join(tmpHome, ".codex/skills/canon-memory/SKILL.md")));
+    assert.ok(fs.existsSync(path.join(tmpHome, ".openclaw/skills/seedmem/SKILL.md")));
+    assert.ok(fs.existsSync(path.join(tmpHome, ".claude/skills/seedmem/SKILL.md")));
+    assert.ok(fs.existsSync(path.join(tmpHome, ".codex/skills/seedmem/SKILL.md")));
     assert.ok(
-      fs.existsSync(path.join(tmpHome, ".gemini/config/plugins/canon/skills/canon-memory/SKILL.md"))
+      fs.existsSync(path.join(tmpHome, ".gemini/config/plugins/seedmem/skills/seedmem/SKILL.md"))
     );
-    assert.ok(fs.existsSync(path.join(tmpHome, ".cursor/skills/canon-memory/SKILL.md")));
+    assert.ok(fs.existsSync(path.join(tmpHome, ".cursor/skills/seedmem/SKILL.md")));
 
     const claudeCfg = JSON.parse(fs.readFileSync(path.join(tmpHome, ".claude.json"), "utf8"));
     assert.equal(claudeCfg.existingKey, true);
     assert.ok(claudeCfg.mcpServers.other);
-    assert.equal(claudeCfg.mcpServers.canon.command, "npx");
+    assert.equal(claudeCfg.mcpServers.seedmem.command, "npx");
 
     // CLI binary smoke check
     const cliOut = await new Promise((resolve, reject) => {
       const child = spawn(
         process.execPath,
         [
-          path.resolve("bin/canon-memory.mjs"),
+          path.resolve("bin/seedmem.mjs"),
           "protocol",
           "--url",
           mock.url,
@@ -427,7 +403,37 @@ test("Universal installer configures all targets non-destructively with backups"
   }
 });
 
-test("Fairhand GitHub accounts never inherit personal Canon credentials", () => {
-  const options = { url: "https://fairhand.ulemii.com/api/github/suite/canon", tokenFile: process.platform === "win32" ? "NUL" : "/dev/null" };
-  assert.throws(() => new CanonClient(options), /fairhand canon/);
+test("Fairhand GitHub accounts never inherit personal Seedmem credentials", () => {
+  const options = { url: "https://fairhand.ulemii.com/api/github/suite/seedmem", tokenFile: process.platform === "win32" ? "NUL" : "/dev/null" };
+  assert.throws(() => new SeedmemClient(options), /fairhand seedmem/);
+});
+
+test("Keychain accepts only standalone local calls with two non-secret labels", async () => {
+  const calls = [];
+  const local = { dialog: (...labels) => calls.push(labels) };
+  const request = (args) => ({
+    jsonrpc: "2.0", id: 1, method: "tools/call",
+    params: { name: "seedmem_password_save", arguments: args },
+  });
+  const send = (body, options) => handleRawPayload({}, JSON.stringify(body), options);
+  const labels = { service: "example.org", account: "demo" };
+  assert.ok((await send(request(labels))).error);
+  assert.ok((await send([request(labels)], local))[0].error);
+  for (const args of [{ ...labels, password: "synthetic" }, { ...labels, account: "--help" }]) {
+    const result = await send(request(args), local);
+    assert.ok(result.error);
+    assert.ok(!JSON.stringify(result).includes("synthetic"));
+  }
+  assert.ok((await send(request(labels), local)).result);
+  assert.deepEqual(calls, [["example.org", "demo"]]);
+});
+
+test("ordinary memory rejects password assignments before constructing a request", async () => {
+  const client = new SeedmemClient({ url: "https://seedmem.example", token: "test" });
+  client.buildUrl = () => assert.fail("unexpected network request");
+  for (const query of ["password=synthetic", "密码：synthetic", "/seedmem-password service user"]) {
+    await assert.rejects(client.recall({ query }), /local Keychain dialog/);
+  }
+  await assert.rejects(client.ingest({ scope: "global", text: "password is synthetic" }), /local Keychain dialog/);
+  await assert.rejects(client.request("POST", "/", { body: [{ db_password: "synthetic" }] }), /Password fields/);
 });

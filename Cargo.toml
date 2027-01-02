@@ -1,11 +1,11 @@
 [package]
-name = "canon"
-version = "0.2.1"
+name = "seedmem"
+version = "0.1.0"
 edition = "2024"
 license-file = "LICENSE"
 description = "A high-concurrency personal memory hub for AI agents"
-repository = "https://github.com/tongmd/canon"
-homepage = "https://canon.ulemii.com"
+repository = "https://github.com/tongmd/seedmem"
+homepage = "https://seedmem.com"
 
 [dependencies]
 anyhow = "1"
@@ -29,6 +29,11 @@ thiserror = "2"
 tokio = { version = "1", features = ["full"] }
 toml_edit = "0.23"
 uuid = { version = "1", features = ["v4", "serde"] }
+zeroize = "1"
+
+[target.'cfg(target_os = "macos")'.dependencies]
+security-framework = "3.7"
+security-framework-sys = "2"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }

@@ -315,7 +315,7 @@ pub async fn run(options: Options) -> Result<Report> {
 
 impl Report {
     pub fn print(&self) {
-        println!("Canon WAL group-commit benchmark");
+        println!("Seedmem WAL group-commit benchmark");
         println!(
             "{} events · {} reads · {:.3} s wall time",
             self.events,

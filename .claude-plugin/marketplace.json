@@ -1,12 +1,12 @@
 {
-  "name": "tongmd-canon",
+  "name": "tongmd-seedmem",
   "owner": { "name": "Tong Zhang" },
-  "metadata": { "description": "Canon high-concurrency personal memory hub & domain-alignment tools" },
+  "metadata": { "description": "Seedmem high-concurrency personal memory hub & domain-alignment tools" },
   "plugins": [
     {
-      "name": "canon-memory",
+      "name": "seedmem",
       "source": "./",
-      "version": "0.2.0",
+      "version": "0.1.0",
       "description": "High-concurrency personal memory hub with client domain alignment"
     }
   ]

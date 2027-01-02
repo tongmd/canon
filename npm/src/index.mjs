@@ -11,7 +11,7 @@ export const PACKAGE_VERSION = JSON.parse(fs.readFileSync(new URL("../../package
 export const MCP_PROTOCOL_VERSION = "2025-03-26";
 export const SKILL_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../../skills/canon-memory/SKILL.md"
+  "../../skills/seedmem/SKILL.md"
 );
 
 const HTTP_AGENT = new http.Agent({ keepAlive: true, maxSockets: 64, maxFreeSockets: 16 });
@@ -116,7 +116,7 @@ async function rawHttpRequest(urlObj, { method, headers, body, timeoutMs }) {
         },
         collectResponse(resolve, reject)
       );
-      req.once("timeout", () => req.destroy(new Error(`Canon request timed out after ${timeoutMs}ms`)));
+      req.once("timeout", () => req.destroy(new Error(`Seedmem request timed out after ${timeoutMs}ms`)));
       req.once("error", reject);
       if (payload) req.write(payload);
       req.end();
@@ -151,7 +151,7 @@ async function rawHttpRequest(urlObj, { method, headers, body, timeoutMs }) {
       },
       collectResponse(resolve, reject)
     );
-    req.once("timeout", () => req.destroy(new Error(`Canon request timed out after ${timeoutMs}ms`)));
+    req.once("timeout", () => req.destroy(new Error(`Seedmem request timed out after ${timeoutMs}ms`)));
     req.once("error", reject);
     if (payload) req.write(payload);
     req.end();
@@ -174,22 +174,22 @@ function collectResponse(resolve, reject) {
 }
 
 export function defaultTokenFile(homeDir = os.homedir()) {
-  return path.join(homeDir, ".canon", "token");
+  return path.join(homeDir, ".seedmem", "token");
 }
 
 export function readTokenFromEnvOrDisk({ token, tokenFile, baseUrl, homeDir = os.homedir() } = {}) {
   if (token && String(token).trim()) return String(token).trim();
-  // Never fall back to personal Canon credentials for Fairhand workspaces.
+  // Never fall back to personal Seedmem credentials for Fairhand workspaces.
   if (baseUrl && new URL(baseUrl).origin === "https://fairhand.ulemii.com") {
-    const file = tokenFile || process.env.CANON_TOKEN_FILE;
-    const scoped = file ? fs.readFileSync(file, "utf8").trim() : process.env.CANON_TOKEN?.trim();
-    if (!scoped?.startsWith("fhc_")) throw Error("Run fairhand canon and set CANON_TOKEN_FILE");
+    const file = tokenFile || process.env.SEEDMEM_TOKEN_FILE;
+    const scoped = file ? fs.readFileSync(file, "utf8").trim() : process.env.SEEDMEM_TOKEN?.trim();
+    if (!scoped?.startsWith("fhc_")) throw Error("Run fairhand seedmem and set SEEDMEM_TOKEN_FILE");
     return scoped;
   }
-  if (process.env.CANON_TOKEN && process.env.CANON_TOKEN.trim()) {
-    return process.env.CANON_TOKEN.trim();
+  if (process.env.SEEDMEM_TOKEN && process.env.SEEDMEM_TOKEN.trim()) {
+    return process.env.SEEDMEM_TOKEN.trim();
   }
-  const explicitFile = tokenFile || process.env.CANON_TOKEN_FILE;
+  const explicitFile = tokenFile || process.env.SEEDMEM_TOKEN_FILE;
   if (explicitFile) {
     return fs.readFileSync(explicitFile, "utf8").trim();
   }
@@ -207,15 +207,15 @@ export function readTokenFromEnvOrDisk({ token, tokenFile, baseUrl, homeDir = os
 }
 
 export function normalizeBaseUrl(rawUrl) {
-  const input = (rawUrl || process.env.CANON_URL || "http://127.0.0.1:19510").trim().replace(/\/+$/, "");
+  const input = (rawUrl || process.env.SEEDMEM_URL || "http://127.0.0.1:19510").trim().replace(/\/+$/, "");
   let parsed;
   try {
     parsed = new URL(input);
   } catch {
-    throw new Error(`Invalid Canon URL: ${input}`);
+    throw new Error(`Invalid Seedmem URL: ${input}`);
   }
   if ((parsed.protocol !== "http:" && parsed.protocol !== "https:") || parsed.username || parsed.password || parsed.search || parsed.hash) {
-    throw new Error("Canon URL must be an HTTP(S) base URL without embedded credentials, query, or fragment");
+    throw new Error("Seedmem URL must be an HTTP(S) base URL without embedded credentials, query, or fragment");
   }
   if (parsed.pathname.endsWith("/mcp")) {
     parsed.pathname = parsed.pathname.slice(0, -4) || "/";
@@ -268,15 +268,32 @@ export function deriveIdempotencyKey({ clientId, agentId, scope, domains, text, 
     )
     .digest("hex")
     .slice(0, 32);
-  const prefix = (clientId || agentId || "canon").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 24) || "canon";
+  const prefix = (clientId || agentId || "seedmem").replace(/[^a-zA-Z0-9_-]/g, "-").slice(0, 24) || "seedmem";
   return `${prefix}/${hash}`;
 }
 
-export class CanonClient {
+// Match the native client's guard before building URLs or sending ordinary memory.
+const passwordField = /(?:^|[_.-])(?:password|passwd|passphrase|pwd|密码|密碼|口令)$/iu;
+const assignment = /(?:password|passwd|passphrase|pwd|密码|密碼|口令)["'`*]*\s*(?:[:：=＝]|is\s+|是(?!否|什么|什麼|不是)|为|為|改为|改成|设为|设置为)\s*\S/iu;
+const saveCommand = /(?:\/seedmem-password|(?:保存|记住|記住|儲存)(?:密码|密碼|口令))\s+\S/u;
+
+function checkMemory(value) {
+  if (value && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      if (passwordField.test(key)) throw new Error("Password fields cannot be sent to Seedmem");
+      checkMemory(key);
+      checkMemory(item);
+    }
+  } else if (typeof value === "string" && (assignment.test(value) || saveCommand.test(value))) {
+    throw new Error("Use the local Keychain dialog for passwords");
+  }
+}
+
+export class SeedmemClient {
   constructor(options = {}) {
     this.base = normalizeBaseUrl(options.url);
-    this.owner = (options.owner || process.env.CANON_OWNER || "default").trim();
-    this.clientId = (options.clientId || process.env.CANON_CLIENT_ID || "").trim() || undefined;
+    this.owner = (options.owner || process.env.SEEDMEM_OWNER || "default").trim();
+    this.clientId = (options.clientId || process.env.SEEDMEM_CLIENT_ID || "").trim() || undefined;
     this.timeoutMs = Number(options.timeoutMs || 15000);
     this.token = readTokenFromEnvOrDisk({
       token: options.token,
@@ -302,16 +319,17 @@ export class CanonClient {
   }
 
   async request(method, routePath, { query = {}, body, includeOwner = true, expectText = false } = {}) {
+    checkMemory([this.owner, this.clientId, query, body]);
     const url = this.buildUrl(routePath, query, includeOwner);
     const headers = {
       Accept: expectText ? "text/plain, application/json" : "application/json",
-      "User-Agent": `canon-memory-js/${PACKAGE_VERSION}`,
+      "User-Agent": `seedmem-js/${PACKAGE_VERSION}`,
     };
     if (this.token) {
       headers.Authorization = `Bearer ${this.token}`;
     }
     if (this.clientId) {
-      headers["X-Canon-Client-Id"] = this.clientId;
+      headers["X-Seedmem-Client-Id"] = this.clientId;
     }
     let serializedBody;
     if (body !== undefined) {
@@ -332,7 +350,7 @@ export class CanonClient {
       } catch {
         if (res.text.trim()) detail = res.text.trim().slice(0, 240);
       }
-      const err = new Error(`Canon returned ${res.status}: ${detail}`);
+      const err = new Error(`Seedmem returned ${res.status}: ${detail}`);
       err.status = res.status;
       throw err;
     }
@@ -427,7 +445,7 @@ export class CanonClient {
 
   async ingest(event = {}) {
     const clientId = event.client_id || event.clientId || this.clientId;
-    const agentId = event.agent_id || event.agentId || clientId || "canon-memory";
+    const agentId = event.agent_id || event.agentId || clientId || "seedmem";
     const deleteRule = Boolean(event.delete || event.kind === "delete");
     const scope = event.scope || "global";
     const remindAt = parseTimeInput(event.remind_at || event.remindAt);
@@ -468,7 +486,7 @@ export class CanonClient {
   async ingestBatch(events = []) {
     const normalized = events.map((event) => {
       const clientId = event.client_id || event.clientId || this.clientId;
-      const agentId = event.agent_id || event.agentId || clientId || "canon-memory";
+      const agentId = event.agent_id || event.agentId || clientId || "seedmem";
       const scope = event.scope || "global";
       const deleteRule = Boolean(event.delete || event.kind === "delete");
       return {
@@ -507,7 +525,7 @@ export class CanonClient {
         params.idempotencyKey ||
         `revert/${params.commit_id || params.commitId || params.event_id || params.eventId || crypto.randomUUID()}`,
       ...(params.reason ? { reason: params.reason } : {}),
-      agent_id: params.agent_id || params.agentId || this.clientId || "canon-memory",
+      agent_id: params.agent_id || params.agentId || this.clientId || "seedmem",
     };
     return this.request("POST", "/v1/revert", { body: payload });
   }
@@ -530,7 +548,7 @@ export class CanonClient {
         jsonrpc: "2.0",
         id: 1,
         method: "tools/call",
-        params: { name: "canon_status", arguments: {} },
+        params: { name: "seedmem_status", arguments: {} },
       },
     });
     const text = reply?.result?.content?.[0]?.text;

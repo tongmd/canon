@@ -1,11 +1,9 @@
 #!/usr/bin/env node
 import fs from "node:fs";
-import os from "node:os";
-import { harvestLocalRules } from "../npm/src/harvest.mjs";
-import { CanonClient, PACKAGE_VERSION, SKILL_PATH } from "../npm/src/index.mjs";
-import { INSTALL_TARGETS, installCanonIntegrations } from "../npm/src/installer.mjs";
+import { SeedmemClient, PACKAGE_VERSION, SKILL_PATH } from "../npm/src/index.mjs";
+import { INSTALL_TARGETS, installSeedmemIntegrations } from "../npm/src/installer.mjs";
 import { runMcpStdioServer } from "../npm/src/mcp-stdio.mjs";
-import { execNativeCanon } from "../npm/src/native.mjs";
+import { execNativeSeedmem } from "../npm/src/native.mjs";
 
 function parseArgs(argv) {
   const flags = {};
@@ -29,9 +27,7 @@ function parseArgs(argv) {
       "version",
       "json",
       "delete",
-      "dry-run",
       "no-bootstrap",
-      "no-harvest",
       "remote-mcp",
       "remote-auth",
       "no-handshake",
@@ -61,16 +57,15 @@ function splitCsv(val) {
 }
 
 function printHelp() {
-  process.stdout.write(`canon-memory v${PACKAGE_VERSION}
+  process.stdout.write(`seedmem v${PACKAGE_VERSION}
 High-concurrency personal memory hub client, Stdio MCP server & agent skill installer
 
 Usage:
-  canon-memory <command> [options]
+  seedmem <command> [options]
 
 Commands:
-  install        Zero-config setup: start local hub, harvest scattered rules & wire (${INSTALL_TARGETS.join(", ")})
-  harvest        Scan existing CLAUDE.md, AGENTS.md & Cursor rules into domain-aligned Canon rules
-  mcp            Run Stdio MCP server (canon_recall, canon_ingest, canon_align, canon_revert, canon_status)
+  install        Zero-config setup: start local hub, wire (${INSTALL_TARGETS.join(", ")})
+  mcp            Run Stdio MCP server (seedmem_recall, seedmem_ingest, seedmem_align, seedmem_revert, seedmem_status)
   handshake      Register or update a client's domain alignment manifest
   recall         Recall domain-aligned preferences and due time-capsule reminders
   align          Dry-run rule domain classification, write boundaries & conflict checks
@@ -80,16 +75,17 @@ Commands:
   history        List recent merge commits
   revert         Emit a compensating revert commit for --commit-id <uuid>
   export         Export full memory as markdown or json
-  skill-path     Print local filesystem path to bundled skills/canon-memory/SKILL.md
-  serve | bench  Launch native Rust Canon single-writer server or 64x64 concurrency benchmark
+  skill-path     Print local filesystem path to bundled skills/seedmem/SKILL.md
+  password       Save or check a local macOS Keychain item (save | status)
+  serve | bench  Launch native Rust Seedmem single-writer server or 64x64 concurrency benchmark
 
 Common Options:
-  --url <URL>                Canon server URL [env: CANON_URL, default: http://127.0.0.1:19510]
-  --owner <OWNER>            Memory owner namespace [env: CANON_OWNER, default: default]
-  --token <TOKEN>            Bearer token [env: CANON_TOKEN]
-  --token-file <PATH>        Bearer token file [env: CANON_TOKEN_FILE, default: ~/.canon/token]
+  --url <URL>                Seedmem server URL [env: SEEDMEM_URL, default: http://127.0.0.1:19510]
+  --owner <OWNER>            Memory owner namespace [env: SEEDMEM_OWNER, default: default]
+  --token <TOKEN>            Bearer token [env: SEEDMEM_TOKEN]
+  --token-file <PATH>        Bearer token file [env: SEEDMEM_TOKEN_FILE, default: ~/.seedmem/token]
   --client-id <ID>           Client manifest ID (e.g. openclaw, codex, claude, antigravity, notes-app)
-  --domains <d1,d2,...>      Comma-separated canonical domains
+  --domains <d1,d2,...>      Comma-separated standard domains
   --json                     Print full JSON response
 `);
 }
@@ -108,8 +104,11 @@ async function main() {
     return 0;
   }
 
-  if (cmd === "serve" || cmd === "bench" || cmd === "migrate-recallos") {
-    return execNativeCanon(rawArgs);
+  if (cmd === "password" && (rawArgs.length !== 4 || !["save", "status"].includes(rawArgs[1]))) {
+    throw new Error("Use seedmem password <save|status> <service> <account>. Never pass the password as an argument.");
+  }
+  if (cmd === "serve" || cmd === "bench" || cmd === "password") {
+    return execNativeSeedmem(rawArgs);
   }
 
   if (cmd === "skill-path") {
@@ -132,8 +131,8 @@ async function main() {
   }
 
   if (cmd === "install") {
-    const autoBootstrap = !flags["no-bootstrap"] && !flags.url && !process.env.CANON_URL;
-    const report = await installCanonIntegrations({
+    const autoBootstrap = !flags["no-bootstrap"] && !flags.url && !process.env.SEEDMEM_URL;
+    const report = await installSeedmemIntegrations({
       url: flags.url,
       owner: flags.owner,
       token: flags.token,
@@ -146,36 +145,13 @@ async function main() {
       remoteAuth: Boolean(flags["remote-auth"]),
       handshake: !flags["no-handshake"],
       bootstrap: autoBootstrap,
-      harvest: !flags["no-harvest"],
-      workspaceDir: typeof flags.dir === "string" ? flags.dir : process.cwd(),
       homeDir: typeof flags.home === "string" ? flags.home : undefined,
     });
     process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
     return 0;
   }
 
-  if (cmd === "harvest") {
-    const dryRun = Boolean(flags["dry-run"]);
-    const client = dryRun
-      ? null
-      : new CanonClient({
-          url: flags.url,
-          owner: flags.owner,
-          token: flags.token,
-          tokenFile: flags["token-file"],
-          clientId: flags["client-id"] || "canon-harvest",
-        });
-    const report = await harvestLocalRules({
-      client,
-      homeDir: typeof flags.home === "string" ? flags.home : os.homedir(),
-      workspaceDir: typeof flags.dir === "string" ? flags.dir : process.cwd(),
-      dryRun,
-    });
-    process.stdout.write(`${JSON.stringify(report, null, 2)}\n`);
-    return 0;
-  }
-
-  const client = new CanonClient({
+  const client = new SeedmemClient({
     url: flags.url,
     owner: flags.owner,
     token: flags.token,
@@ -308,7 +284,7 @@ async function main() {
       return 0;
     }
     default:
-      process.stderr.write(`Unknown command "${cmd}". Run 'canon-memory --help'.\n`);
+      process.stderr.write(`Unknown command "${cmd}". Run 'seedmem --help'.\n`);
       return 2;
   }
 }

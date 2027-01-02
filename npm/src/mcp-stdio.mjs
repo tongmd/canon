@@ -1,8 +1,28 @@
-import { CanonClient, MCP_PROTOCOL_VERSION, PACKAGE_VERSION } from "./index.mjs";
+import { SeedmemClient, MCP_PROTOCOL_VERSION, PACKAGE_VERSION } from "./index.mjs";
+
+import { execFile } from "node:child_process";
+import { promisify } from "node:util";
+import { ensureNativeSeedmemBinary } from "./native.mjs";
+
+const passwordTool = {
+  name: "seedmem_password_save",
+  description: "Open a hidden macOS Keychain dialog only on explicit user request. Supply labels only, never the password. Do not retry.",
+  inputSchema: {
+    type: "object",
+    required: ["service", "account"],
+    additionalProperties: false,
+    properties: { service: { type: "string" }, account: { type: "string" } },
+  },
+};
+
+async function savePassword(service, account) {
+  const bin = await ensureNativeSeedmemBinary();
+  await promisify(execFile)(bin, ["password", "save", service, account]);
+}
 
 export const MCP_TOOLS = [
   {
-    name: "canon_recall",
+    name: "seedmem_recall",
     description:
       "Recall relevant active memories and due time-capsule reminders aligned to the calling client, domains, scopes, and project.",
     inputSchema: {
@@ -27,7 +47,7 @@ export const MCP_TOOLS = [
     },
   },
   {
-    name: "canon_ingest",
+    name: "seedmem_ingest",
     description:
       "Record a durable preference, schedule a prospective time-capsule reminder, or remove a specific rule with domain alignment and stable retry semantics.",
     inputSchema: {
@@ -56,9 +76,9 @@ export const MCP_TOOLS = [
     },
   },
   {
-    name: "canon_align",
+    name: "seedmem_align",
     description:
-      "Handshake a client manifest or dry-run a candidate preference against Canon's domain taxonomy, client permissions, and existing rules.",
+      "Handshake a client manifest or dry-run a candidate preference against Seedmem's domain taxonomy, client permissions, and existing rules.",
     inputSchema: {
       type: "object",
       properties: {
@@ -84,7 +104,7 @@ export const MCP_TOOLS = [
     },
   },
   {
-    name: "canon_revert",
+    name: "seedmem_revert",
     description: "Write a compensating commit for a prior merge or event.",
     inputSchema: {
       type: "object",
@@ -97,9 +117,9 @@ export const MCP_TOOLS = [
     },
   },
   {
-    name: "canon_status",
+    name: "seedmem_status",
     description:
-      "Read Canon protocol version, domain catalog, registered clients, revision, active rule count, agents, and recent conflicts.",
+      "Read Seedmem protocol version, domain catalog, registered clients, revision, active rule count, agents, and recent conflicts.",
     inputSchema: { type: "object", properties: {} },
   },
 ];
@@ -118,18 +138,18 @@ export async function callMcpTool(client, toolName, rawArgs = {}, defaults = {})
   }
 
   switch (toolName) {
-    case "canon_recall": {
+    case "seedmem_recall": {
       const memory = await client.recall(args);
       return memory.context ?? "";
     }
-    case "canon_ingest": {
+    case "seedmem_ingest": {
       if (!args.agent_id) {
         args.agent_id = args.client_id || defaults.clientId || "mcp";
       }
       const receipt = await client.ingest(args);
       return JSON.stringify(receipt);
     }
-    case "canon_align": {
+    case "seedmem_align": {
       if (args.handshake === true) {
         const res = await client.handshake(args);
         return JSON.stringify(res);
@@ -141,16 +161,16 @@ export async function callMcpTool(client, toolName, rawArgs = {}, defaults = {})
       const res = await client.protocol();
       return JSON.stringify(res);
     }
-    case "canon_revert": {
+    case "seedmem_revert": {
       const receipt = await client.revert(args);
       return JSON.stringify(receipt);
     }
-    case "canon_status": {
+    case "seedmem_status": {
       const res = await client.status();
       return JSON.stringify(res);
     }
     default:
-      throw new Error(`Unknown Canon tool: ${toolName}`);
+      throw new Error(`Unknown Seedmem tool: ${toolName}`);
   }
 }
 
@@ -198,14 +218,14 @@ export async function dispatchRpcMessage(client, message, defaults = {}) {
         result: {
           protocolVersion: MCP_PROTOCOL_VERSION,
           capabilities: { tools: {} },
-          serverInfo: { name: "canon-memory", version: PACKAGE_VERSION },
+          serverInfo: { name: "seedmem", version: PACKAGE_VERSION },
           instructions:
-            "Recall applicable Canon rules with canon_recall before work. Use canon_align to handshake or verify domain boundaries. Record durable preferences only with user authorization.",
+            "Recall applicable Seedmem rules with seedmem_recall before work. Use seedmem_align to handshake or verify domain boundaries. Record durable preferences only with user authorization.",
         },
       };
     }
     case "tools/list":
-      return { jsonrpc: "2.0", id, result: { tools: MCP_TOOLS } };
+      return { jsonrpc: "2.0", id, result: { tools: defaults.dialog ? [...MCP_TOOLS, passwordTool] : MCP_TOOLS } };
     case "ping":
       return { jsonrpc: "2.0", id, result: {} };
     case "tools/call": {
@@ -213,8 +233,22 @@ export async function dispatchRpcMessage(client, message, defaults = {}) {
       if (typeof name !== "string") {
         return rpcError(id, -32602, "Tool name is required");
       }
+      if (name === passwordTool.name && defaults.dialog && id !== null) {
+        const args = message.params.arguments;
+        const valid = (label) => typeof label === "string" && Buffer.byteLength(label) <= 254 &&
+          /^(?!-)[\p{L}\p{N}._@+-]+$/u.test(label);
+        if (!args || Object.keys(args).length !== 2 || !valid(args.service) || !valid(args.account)) {
+          return rpcError(id, -32602, "Supply only service and account labels");
+        }
+        try {
+          await defaults.dialog(args.service, args.account);
+          return { jsonrpc: "2.0", id, result: { content: [{ type: "text", text: "Saved in the local macOS Keychain." }] } };
+        } catch {
+          return rpcError(id, -32603, "Password save cancelled or unavailable. Do not retry.");
+        }
+      }
       if (!MCP_TOOLS.some((t) => t.name === name)) {
-        return rpcError(id, -32602, "Unknown Canon tool");
+        return rpcError(id, -32602, "Unknown Seedmem tool");
       }
       try {
         const text = await callMcpTool(client, name, message?.params?.arguments || {}, defaults);
@@ -249,7 +283,7 @@ export async function handleRawPayload(client, rawText, defaults = {}) {
   if (Array.isArray(parsed)) {
     if (parsed.length === 0) return rpcError(null, -32600, "Invalid Request");
     const replies = (
-      await Promise.all(parsed.map((item) => dispatchRpcMessage(client, item, defaults)))
+      await Promise.all(parsed.map((item) => dispatchRpcMessage(client, item, { ...defaults, dialog: undefined })))
     ).filter(Boolean);
     return replies.length ? replies : null;
   }
@@ -257,8 +291,9 @@ export async function handleRawPayload(client, rawText, defaults = {}) {
 }
 
 export async function runMcpStdioServer(options = {}) {
-  const client = options.client || new CanonClient(options);
+  const client = options.client || new SeedmemClient(options);
   const defaults = {
+    dialog: process.platform === "darwin" ? savePassword : undefined,
     clientId: options.clientId || client.clientId,
     domains: options.domains,
     kind: options.kind,

@@ -12,21 +12,22 @@ function recall(prompt, cwd) {
       try { resolve(JSON.parse(body).additionalContext || ""); }
       catch { resolve(""); }
     });
-    proc.stdin.end(JSON.stringify({ prompt, cwd }));
+    proc.stdin.end(JSON.stringify({ prompt, cwd, hookEventName: "chat.message" }));
   });
 }
 
-export const Canon = async ({ directory }) => {
-  const prompts = new Map();
+export const Seedmem = async ({ directory }) => {
+  const contexts = new Map();
   return {
     "chat.message": async ({ sessionID }, { parts }) => {
       const prompt = parts.filter((part) => part.type === "text" && !part.synthetic)
         .map((part) => part.text).join("\n");
-      prompts.set(sessionID, prompt);
-      if (prompts.size > 256) prompts.delete(prompts.keys().next().value);
+      // Cache only the hook response. Never retain or replay raw chat in this map.
+      contexts.set(sessionID, recall(prompt, directory));
+      if (contexts.size > 256) contexts.delete(contexts.keys().next().value);
     },
     "experimental.chat.system.transform": async ({ sessionID }, output) => {
-      const context = await recall(prompts.get(sessionID) || "", directory);
+      const context = await (contexts.get(sessionID) ?? recall("", directory));
       if (context) output.system.push(context);
     },
   };

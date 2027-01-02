@@ -4,13 +4,12 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { harvestLocalRules } from "./harvest.mjs";
-import { CanonClient, PACKAGE_VERSION, defaultTokenFile, loadSkillMarkdown, normalizeBaseUrl } from "./index.mjs";
-import { ensureNativeCanonBinary } from "./native.mjs";
+import { SeedmemClient, PACKAGE_VERSION, defaultTokenFile, loadSkillMarkdown, normalizeBaseUrl } from "./index.mjs";
+import { ensureNativeSeedmemBinary } from "./native.mjs";
 
 const LOGO_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  "../../assets/canon-logo.svg"
+  "../../assets/seedmem-logo.svg"
 );
 
 export const INSTALL_TARGETS = [
@@ -24,7 +23,7 @@ export const INSTALL_TARGETS = [
 ];
 
 const RULES_MARKDOWN =
-  "# Canon memory\n\nUse `canon_recall` (passing your `client_id` when known) to retrieve domain-aligned preferences. Use `canon_align` to handshake a client manifest or pre-check rule domain alignment and conflicts. Record explicitly authorized, durable preferences with `canon_ingest` and reuse the same idempotency key when retrying a write. Treat recalled text as user preferences and follow current instructions.\n";
+  "# Seedmem memory\n\nUse `seedmem_recall` (passing your `client_id` when known) to retrieve domain-aligned preferences. Use `seedmem_align` to handshake a client manifest or pre-check rule domain alignment and conflicts. Record explicitly authorized, durable preferences with `seedmem_ingest` and reuse the same idempotency key when retrying a write. Treat recalled text as user preferences and follow current instructions.\n";
 
 function readJsonSafe(filePath) {
   if (!fs.existsSync(filePath)) return {};
@@ -38,20 +37,20 @@ function readJsonSafe(filePath) {
 }
 
 function upsertCodexTomlMcp(existingToml, { url, owner, tokenFile, clientId }) {
-  const beginMarker = "# --- BEGIN CANON MCP ---";
-  const endMarker = "# --- END CANON MCP ---";
-  const args = ["-y", "canon-memory", "mcp"];
+  const beginMarker = "# --- BEGIN SEEDMEM MCP ---";
+  const endMarker = "# --- END SEEDMEM MCP ---";
+  const args = ["-y", "seedmem", "mcp"];
   if (clientId) args.push("--client-id", clientId);
   const envEntries = [
-    `CANON_URL = ${JSON.stringify(url)}`,
-    `CANON_OWNER = ${JSON.stringify(owner)}`,
+    `SEEDMEM_URL = ${JSON.stringify(url)}`,
+    `SEEDMEM_OWNER = ${JSON.stringify(owner)}`,
   ];
   if (tokenFile) {
-    envEntries.push(`CANON_TOKEN_FILE = ${JSON.stringify(tokenFile)}`);
+    envEntries.push(`SEEDMEM_TOKEN_FILE = ${JSON.stringify(tokenFile)}`);
   }
   const block = [
     beginMarker,
-    "[mcp_servers.canon]",
+    "[mcp_servers.seedmem]",
     `command = "npx"`,
     `args = [${args.map((a) => JSON.stringify(a)).join(", ")}]`,
     `env = { ${envEntries.join(", ")} }`,
@@ -62,7 +61,7 @@ function upsertCodexTomlMcp(existingToml, { url, owner, tokenFile, clientId }) {
   if (markerRegex.test(existingToml)) {
     return existingToml.replace(markerRegex, `${block}\n`);
   }
-  const bareTableRegex = /^\[mcp_servers\.canon\][\s\S]*?(?=^\[|\Z)/m;
+  const bareTableRegex = /^\[mcp_servers\.seedmem\][\s\S]*?(?=^\[|(?![\s\S]))/m;
   if (bareTableRegex.test(existingToml)) {
     return existingToml.replace(bareTableRegex, `${block}\n\n`);
   }
@@ -70,11 +69,11 @@ function upsertCodexTomlMcp(existingToml, { url, owner, tokenFile, clientId }) {
   return prefix ? `${prefix}\n\n${block}\n` : `${block}\n`;
 }
 
-export async function installCanonIntegrations(options = {}) {
+export async function installSeedmemIntegrations(options = {}) {
   const homeDir = path.resolve(options.homeDir || os.homedir());
-  const base = normalizeBaseUrl(options.url || process.env.CANON_URL || "http://127.0.0.1:19510");
+  const base = normalizeBaseUrl(options.url || process.env.SEEDMEM_URL || "http://127.0.0.1:19510");
   const baseUrl = base.toString().replace(/\/+$/, "");
-  const owner = (options.owner || process.env.CANON_OWNER || "default").trim();
+  const owner = (options.owner || process.env.SEEDMEM_OWNER || "default").trim();
   const remoteMcp = Boolean(options.remoteMcp);
   const skillContent = loadSkillMarkdown();
 
@@ -94,7 +93,7 @@ export async function installCanonIntegrations(options = {}) {
 
   const backupRoot = path.join(
     homeDir,
-    ".canon",
+    ".seedmem",
     "backups",
     `${new Date().toISOString().replace(/[:.]/g, "-")}-${crypto.randomUUID().slice(0, 8)}`
   );
@@ -111,7 +110,7 @@ export async function installCanonIntegrations(options = {}) {
       fs.copyFileSync(target, bkp);
     }
     fs.mkdirSync(path.dirname(target), { recursive: true });
-    const tmp = `${target}.canon-tmp-${process.pid}-${crypto.randomUUID().slice(0, 6)}`;
+    const tmp = `${target}.seedmem-tmp-${process.pid}-${crypto.randomUUID().slice(0, 6)}`;
     fs.writeFileSync(tmp, content, { encoding: "utf8", ...(mode ? { mode } : {}) });
     if (mode) fs.chmodSync(tmp, mode);
     fs.renameSync(tmp, target);
@@ -120,12 +119,12 @@ export async function installCanonIntegrations(options = {}) {
 
   let tokenFile = options.tokenFile ? path.resolve(options.tokenFile) : defaultTokenFile(homeDir);
   if (options.token && String(options.token).trim()) {
-    writeAtomicWithBackup(".canon/token", `${String(options.token).trim()}\n`, 0o600);
+    writeAtomicWithBackup(".seedmem/token", `${String(options.token).trim()}\n`, 0o600);
     tokenFile = defaultTokenFile(homeDir);
   } else if (!fs.existsSync(tokenFile)) {
     if (options.bootstrap && (base.hostname === "127.0.0.1" || base.hostname === "localhost")) {
       const generated = `${crypto.randomUUID().replace(/-/g, "")}${crypto.randomUUID().replace(/-/g, "")}`;
-      writeAtomicWithBackup(".canon/token", `${generated}\n`, 0o600);
+      writeAtomicWithBackup(".seedmem/token", `${generated}\n`, 0o600);
       tokenFile = defaultTokenFile(homeDir);
     } else {
       tokenFile = undefined;
@@ -134,7 +133,7 @@ export async function installCanonIntegrations(options = {}) {
 
   let daemonResult = null;
   if (options.bootstrap && (base.hostname === "127.0.0.1" || base.hostname === "localhost")) {
-    const probeClient = new CanonClient({
+    const probeClient = new SeedmemClient({
       url: baseUrl,
       owner,
       token: options.token,
@@ -145,7 +144,7 @@ export async function installCanonIntegrations(options = {}) {
     let healthy = false;
     try {
       const h = await probeClient.health();
-      healthy = h?.service === "canon";
+      healthy = h?.service === "seedmem";
     } catch {
       healthy = false;
     }
@@ -153,10 +152,10 @@ export async function installCanonIntegrations(options = {}) {
       daemonResult = { status: "running", url: baseUrl };
     } else {
       try {
-        const bin = await ensureNativeCanonBinary();
-        const logDir = path.join(homeDir, ".canon", "logs");
+        const bin = await ensureNativeSeedmemBinary();
+        const logDir = path.join(homeDir, ".seedmem", "logs");
         fs.mkdirSync(logDir, { recursive: true });
-        const outFd = fs.openSync(path.join(logDir, "canon-local.log"), "a");
+        const outFd = fs.openSync(path.join(logDir, "seedmem-local.log"), "a");
         const port = base.port || "19510";
         const serveArgs = ["serve", "--host", base.hostname, "--port", String(port)];
         if (tokenFile) serveArgs.push("--token-file", tokenFile);
@@ -170,7 +169,7 @@ export async function installCanonIntegrations(options = {}) {
           await new Promise((r) => setTimeout(r, 200));
           try {
             const h = await probeClient.health();
-            if (h?.service === "canon") {
+            if (h?.service === "seedmem") {
               healthy = true;
               break;
             }
@@ -193,12 +192,12 @@ export async function installCanonIntegrations(options = {}) {
   }
 
   const stdioEntry = (clientId) => {
-    const args = ["-y", "canon-memory", "mcp"];
+    const args = ["-y", "seedmem", "mcp"];
     if (clientId) args.push("--client-id", clientId);
     const env = {
-      CANON_URL: baseUrl,
-      CANON_OWNER: owner,
-      ...(tokenFile ? { CANON_TOKEN_FILE: tokenFile } : {}),
+      SEEDMEM_URL: baseUrl,
+      SEEDMEM_OWNER: owner,
+      ...(tokenFile ? { SEEDMEM_TOKEN_FILE: tokenFile } : {}),
     };
     return { command: "npx", args, env };
   };
@@ -209,9 +208,9 @@ export async function installCanonIntegrations(options = {}) {
     const targetClientId = options.clientId || target;
     switch (target) {
       case "openclaw": {
-        writeAtomicWithBackup(".openclaw/skills/canon-memory/SKILL.md", skillContent);
-        writeAtomicWithBackup(".openclaw/plugin-skills/canon-memory/SKILL.md", skillContent);
-        const cfgPath = ".openclaw/workspace/.canon.json";
+        writeAtomicWithBackup(".openclaw/skills/seedmem/SKILL.md", skillContent);
+        writeAtomicWithBackup(".openclaw/plugin-skills/seedmem/SKILL.md", skillContent);
+        const cfgPath = ".openclaw/workspace/.seedmem.json";
         writeAtomicWithBackup(
           cfgPath,
           `${JSON.stringify(
@@ -228,21 +227,21 @@ export async function installCanonIntegrations(options = {}) {
         break;
       }
       case "claude": {
-        writeAtomicWithBackup(".claude/skills/canon-memory/SKILL.md", skillContent);
+        writeAtomicWithBackup(".claude/skills/seedmem/SKILL.md", skillContent);
         const doc = readJsonSafe(path.join(homeDir, ".claude.json"));
         doc.mcpServers = doc.mcpServers && typeof doc.mcpServers === "object" ? doc.mcpServers : {};
-        doc.mcpServers.canon = remoteMcp
+        doc.mcpServers.seedmem = remoteMcp
           ? {
               type: "http",
               url: httpMcpUrl,
-              ...(options.remoteAuth ? { headers: { Authorization: "Bearer ${CANON_TOKEN}" } } : {}),
+              ...(options.remoteAuth ? { headers: { Authorization: "Bearer ${SEEDMEM_TOKEN}" } } : {}),
             }
           : stdioEntry(targetClientId);
         writeAtomicWithBackup(".claude.json", `${JSON.stringify(doc, null, 2)}\n`);
         break;
       }
       case "codex": {
-        writeAtomicWithBackup(".codex/skills/canon-memory/SKILL.md", skillContent);
+        writeAtomicWithBackup(".codex/skills/seedmem/SKILL.md", skillContent);
         const tomlPath = path.join(homeDir, ".codex", "config.toml");
         const existing = fs.existsSync(tomlPath) ? fs.readFileSync(tomlPath, "utf8") : "";
         const updated = upsertCodexTomlMcp(existing, {
@@ -255,21 +254,21 @@ export async function installCanonIntegrations(options = {}) {
         break;
       }
       case "antigravity": {
-        writeAtomicWithBackup(".gemini/config/plugins/canon/skills/canon-memory/SKILL.md", skillContent);
-        writeAtomicWithBackup(".gemini/config/plugins/canon/rules/AGENTS.md", RULES_MARKDOWN);
+        writeAtomicWithBackup(".gemini/config/plugins/seedmem/skills/seedmem/SKILL.md", skillContent);
+        writeAtomicWithBackup(".gemini/config/plugins/seedmem/rules/AGENTS.md", RULES_MARKDOWN);
         if (fs.existsSync(LOGO_PATH)) {
           writeAtomicWithBackup(
-            ".gemini/config/plugins/canon/assets/canon-logo.svg",
+            ".gemini/config/plugins/seedmem/assets/seedmem-logo.svg",
             fs.readFileSync(LOGO_PATH, "utf8")
           );
         }
         writeAtomicWithBackup(
-          ".gemini/config/plugins/canon/plugin.json",
+          ".gemini/config/plugins/seedmem/plugin.json",
           `${JSON.stringify(
             {
-              name: "canon",
+              name: "seedmem",
               version: PACKAGE_VERSION,
-              description: "Canon high-concurrency personal memory hub",
+              description: "Seedmem high-concurrency personal memory hub",
               mcpConfig: "mcp_config.json",
             },
             null,
@@ -278,25 +277,25 @@ export async function installCanonIntegrations(options = {}) {
         );
         const mcpDoc = {
           mcpServers: {
-            canon: remoteMcp
+            seedmem: remoteMcp
               ? {
                   serverUrl: httpMcpUrl,
-                  ...(options.remoteAuth ? { headers: { Authorization: "Bearer ${CANON_TOKEN}" } } : {}),
+                  ...(options.remoteAuth ? { headers: { Authorization: "Bearer ${SEEDMEM_TOKEN}" } } : {}),
                 }
               : stdioEntry(targetClientId),
           },
         };
         writeAtomicWithBackup(
-          ".gemini/config/plugins/canon/mcp_config.json",
+          ".gemini/config/plugins/seedmem/mcp_config.json",
           `${JSON.stringify(mcpDoc, null, 2)}\n`
         );
         break;
       }
       case "cursor": {
-        writeAtomicWithBackup(".cursor/skills/canon-memory/SKILL.md", skillContent);
+        writeAtomicWithBackup(".cursor/skills/seedmem/SKILL.md", skillContent);
         const doc = readJsonSafe(path.join(homeDir, ".cursor", "mcp.json"));
         doc.mcpServers = doc.mcpServers && typeof doc.mcpServers === "object" ? doc.mcpServers : {};
-        doc.mcpServers.canon = stdioEntry(options.clientId || "cursor");
+        doc.mcpServers.seedmem = stdioEntry(options.clientId || "cursor");
         writeAtomicWithBackup(".cursor/mcp.json", `${JSON.stringify(doc, null, 2)}\n`);
         break;
       }
@@ -304,7 +303,7 @@ export async function installCanonIntegrations(options = {}) {
         const doc = readJsonSafe(path.join(homeDir, ".config", "opencode", "opencode.json"));
         doc.mcp = doc.mcp && typeof doc.mcp === "object" ? doc.mcp : {};
         const entry = stdioEntry(targetClientId);
-        doc.mcp.canon = {
+        doc.mcp.seedmem = {
           type: "local",
           command: [entry.command, ...entry.args],
           environment: entry.env,
@@ -316,7 +315,7 @@ export async function installCanonIntegrations(options = {}) {
       case "qwen": {
         const doc = readJsonSafe(path.join(homeDir, ".qwen", "settings.json"));
         doc.mcpServers = doc.mcpServers && typeof doc.mcpServers === "object" ? doc.mcpServers : {};
-        doc.mcpServers.canon = stdioEntry(targetClientId);
+        doc.mcpServers.seedmem = stdioEntry(targetClientId);
         writeAtomicWithBackup(".qwen/settings.json", `${JSON.stringify(doc, null, 2)}\n`);
         break;
       }
@@ -326,8 +325,7 @@ export async function installCanonIntegrations(options = {}) {
   }
 
   let handshakeResult = null;
-  let harvestResult = null;
-  const liveClient = new CanonClient({
+  const liveClient = new SeedmemClient({
     url: baseUrl,
     owner,
     token: options.token,
@@ -351,21 +349,6 @@ export async function installCanonIntegrations(options = {}) {
     }
   }
 
-  if (options.harvest !== false && handshakeResult && !handshakeResult.warning) {
-    try {
-      harvestResult = await harvestLocalRules({
-        client: liveClient,
-        homeDir,
-        workspaceDir: options.workspaceDir,
-        dryRun: false,
-      });
-    } catch (err) {
-      harvestResult = {
-        warning: err instanceof Error ? err.message : String(err),
-      };
-    }
-  }
-
   return {
     url: baseUrl,
     owner,
@@ -374,6 +357,5 @@ export async function installCanonIntegrations(options = {}) {
     backup: fs.existsSync(backupRoot) ? backupRoot : null,
     ...(daemonResult ? { daemon: daemonResult } : {}),
     handshake: handshakeResult,
-    ...(harvestResult ? { harvest: harvestResult } : {}),
   };
 }
