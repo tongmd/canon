@@ -404,8 +404,10 @@ test("Universal installer configures all targets non-destructively with backups"
 });
 
 test("Fairhand GitHub accounts never inherit personal Seedmem credentials", () => {
-  const options = { url: "https://fairhand.ulemii.com/api/github/suite/seedmem", tokenFile: process.platform === "win32" ? "NUL" : "/dev/null" };
-  assert.throws(() => new SeedmemClient(options), /fairhand seedmem/);
+  for (const origin of ["https://fairhand.dev", "https://fairhand.wyndlab.com", "https://fairhand.ulemii.com"]) {
+    const options = { url: `${origin}/api/github/suite/seedmem`, tokenFile: process.platform === "win32" ? "NUL" : "/dev/null" };
+    assert.throws(() => new SeedmemClient(options), /fairhand seedmem/);
+  }
 });
 
 test("Keychain accepts only standalone local calls with two non-secret labels", async () => {

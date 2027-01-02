@@ -180,7 +180,7 @@ export function defaultTokenFile(homeDir = os.homedir()) {
 export function readTokenFromEnvOrDisk({ token, tokenFile, baseUrl, homeDir = os.homedir() } = {}) {
   if (token && String(token).trim()) return String(token).trim();
   // Never fall back to personal Seedmem credentials for Fairhand workspaces.
-  if (baseUrl && new URL(baseUrl).origin === "https://fairhand.ulemii.com") {
+  if (baseUrl && ["https://fairhand.dev", "https://fairhand.wyndlab.com", "https://fairhand.ulemii.com"].includes(new URL(baseUrl).origin)) {
     const file = tokenFile || process.env.SEEDMEM_TOKEN_FILE;
     const scoped = file ? fs.readFileSync(file, "utf8").trim() : process.env.SEEDMEM_TOKEN?.trim();
     if (!scoped?.startsWith("fhc_")) throw Error("Run fairhand seedmem and set SEEDMEM_TOKEN_FILE");
